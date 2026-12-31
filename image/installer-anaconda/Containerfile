@@ -4,7 +4,11 @@ ARG CONTAINER_NAME=10.10.0.1:5000/zarya-os:0.1-dev
 
 # Graphical Anaconda WebUI installer environment.  The image being installed is
 # passed separately with --bootc-installer-payload-ref when the ISO is built.
-RUN dnf install -qy \
+# The installer's kiosk Firefox does not need H.264 playback.  The openh264
+# packages come only from the Cisco CDN (fedora-cisco-openh264), which returned
+# HTTP 403 during the c8 build; excluding them keeps the installer build
+# reproducible.  The target Zarya OS image is not affected.
+RUN dnf install -qy --exclude=openh264 --exclude=mozilla-openh264 \
     anaconda \
     anaconda-install-img-deps \
     anaconda-dracut \
