@@ -20,10 +20,10 @@ concurrency:
 jobs:
   deploy:
     name: Publish static site
-    # On a free account GitHub Pages is normally unavailable for a private
-    # repository.  Until OQ-020 is decided the job is skipped instead of
-    # failing every push.  Set repository variable ZARYA_PAGES_ENABLED=true
-    # (or make the repository public) to enable deployment.
+    # Pages is enabled once by the repository administrator.  On a free
+    # account it is normally unavailable for a private repository, so the job
+    # is skipped there instead of failing every push.  Set repository variable
+    # ZARYA_PAGES_ENABLED=true (or make the repository public) to deploy.
     if: github.event.repository.visibility == 'public' || vars.ZARYA_PAGES_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment:
@@ -35,8 +35,6 @@ jobs:
 
       - name: Configure Pages
         uses: actions/configure-pages@v6
-        with:
-          enablement: true
 
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v5
