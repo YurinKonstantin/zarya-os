@@ -1,4 +1,4 @@
-# Графический установщик Zarya OS на базе Anaconda WebUI (прототипы a1–c6)
+# Графический установщик Zarya OS на базе Anaconda WebUI (прототипы a1–c8)
 
 Это **отдельный installer-образ**, не целевой образ Zarya OS. Он собирается из `quay.io/fedora/fedora-bootc:45`, в который добавляются Anaconda, Cockpit/Anaconda WebUI, `gnome-kiosk` и Firefox. Целевой payload (`10.10.0.1:5000/zarya-os:0.1-dev`) встраивается в ISO при сборке и устанавливается из `containers-storage:`.
 
@@ -37,12 +37,12 @@ bootc --source-imgref containers-storage:10.10.0.1:5000/zarya-os:0.1-dev --targe
 Контекст сборки — каталог `image/installer-anaconda/` на builder (например, `~/zarya-build/installer-anaconda`).
 
 ```sh
-sudo podman build -t localhost/zarya-installer-env:c6 -f installer-anaconda/Containerfile installer-anaconda
+sudo podman build -t localhost/zarya-installer-env:c8 -f installer-anaconda/Containerfile installer-anaconda
 sudo image-builder build generic-iso \
-  --bootc-ref localhost/zarya-installer-env:c6 \
+  --bootc-ref localhost/zarya-installer-env:c8 \
   --bootc-installer-payload-ref 10.10.0.1:5000/zarya-os:0.1-dev \
   --bootc-default-fs xfs \
-  --output-dir /home/zarya/zarya-build/iso-anaconda-c6
+  --output-dir /home/zarya/zarya-build/iso-anaconda-c8
 ```
 
 Собранные прототипы:
@@ -55,6 +55,7 @@ sudo image-builder build generic-iso \
 - **c4** — в installer-образ добавлены `iwlwifi-mvm-firmware` и `wireless-regdb` (Wi-Fi-прошивка Intel; остальные вендоры уже были; в целевом образе Zarya OS обе пакета есть): ISO `zarya-os-0.1-dev.33-anaconda-c4-x86_64.iso` (4 756 070 400 байт, SHA-256 `20ec83b29efd65ca5f7b6539b7cd283d65a76b8f69ec8ac1187d37f25760791f`). ISO c4 загружен без сети до Welcome; офлайн-установка и запуск без сети проверены на c3; Wi-Fi на реальном железе не проверен.
 - **c5** — в kickstart добавлен `%pre`, расширяющий tmpfs `/run` (верхний слой live-оверлея) до 3 ГиБ на машинах с малым объёмом RAM; это исправляет сбой `bootc` с `write /var/tmp/container_images_…: no space left on device` на ноутбуке с 4 ГБ RAM: ISO `zarya-os-0.1-dev.33-anaconda-c5-x86_64.iso` (4 756 070 400 байт, SHA-256 `f886f204879aaaeaa559210d34e9a99126374e217b7a0e77c52c63fc32ef1fa0`). Проверено: ВМ 4 ГБ RAM, c4 с ручным remount `/run` 3G → `Successfully installed`; live c5 автоматически показывает `/run` 3.0G; полная установка с c5 на ноутбуке ещё не проверялась.
 - **c6** — добавлен `uefi-boot-order.sh` (kickstart `%post --nochroot`): после установки находит UEFI-запись установленной системы по PARTUUID целевого ESP (или создаёт её), ставит первой в BootOrder и задаёт BootNext, чтобы перезагрузка шла в установленную Zarya OS, а GRUB показывал выбор с Windows. ISO `zarya-os-0.1-dev.33-anaconda-c6-x86_64.iso` (4 756 078 592 байта, SHA-256 `ce4bb7df5d93bc45b2508417cbeed3fc0f52d5d7169ae9cafe6c7f90e77b1835`); проверено в live c6 на ВМ: скрипт создал `Boot0003 Zarya OS`, `BootOrder: 0003,0000,0001,0002`, `BootNext: 0003`, перезагрузка с подключённым ISO загрузила установленную Zarya OS; на реальном ноутбуке c6 ещё не проверялся.
-- **c7 (исходники, ISO не собран)** — исправлен выбор UEFI-записи в `uefi-boot-order.sh`: только загрузчик `EFI/fedora` (или `EFI/zarya`), чтобы на общем ESP не выбрать запись ubuntu; общий fallback на `EFI/BOOT/BOOTX64.EFI` убран. На реальном ноутбуке HP 2026-12-31 Zarya OS загружается выбором Fedora в F9, окно «О системе» подтверждено; автоматическая загрузка после установки не переключилась. Для исправления нужен ISO c7.
+- **c7** — исправлен выбор UEFI-записи в `uefi-boot-order.sh`: только загрузчик `EFI/fedora` (или `EFI/zarya`), общий fallback на `EFI/BOOT/BOOTX64.EFI` убран; payload — светлая v34. ISO `zarya-os-0.1-dev.34-anaconda-c7-x86_64.iso` (4 636 147 712 байт, SHA-256 `bc5964b54b26c7df13030b4edb98852b270d39158e3a9ed10e147c55842586bc`). Проверено 2027-01-01 в VirtualBox/UEFI: установка рядом с v33, автоматическая загрузка установленной `0.1-dev.34` после перезагрузки с подключённым ISO (BootNext), светлые Plymouth/вход/KSplash, About 0.1-dev.34. **Дефект c7:** заголовок установщика и экран успеха показывают `0.1-dev.33` из-за устаревшего `branding/os-release` в installer-образе.
+- **c8 (исходники, ISO не собран)** — исправлен `branding/os-release` на `0.1-dev.34`, метка `Containerfile` → `0.1-dev.34-anaconda-c8`. Сборка c8 2027-01-01 не завершена: на хосте мало места (C: ~4,9 ГБ, D: ~1 ГБ), VDI builder'а на D: не может расти; после перезапуска builder образ c8 отсутствует. Нужно освободить место на D: или перенести VDI и пересобрать.
 
 Последние ISO также лежат на builder в `/home/zarya/zarya-build/iso-anaconda-<версия>/`.
