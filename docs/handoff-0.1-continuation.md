@@ -1,22 +1,25 @@
 # Пакет для продолжения этапа 0.1
 
 **Статус:** этап 0.1 не закрыт; это не пакет передачи этапа 0.2.  
-**Дата снимка:** 2026-12-30.  
+**Дата снимка:** 2026-12-31.  
 **Цель:** довести этап 0.1 «Своя основа и канал обновлений» до закрытия по [acceptance-checklist.md](acceptance-checklist.md), затем подготовить `handoff-0.2.md`.
 
 ## Что читать первым
 
 - [README.md](../README.md) — статус и карта документов.
-- [stage-0.1-log.md](stage-0.1-log.md) — ход работ и все подтверждения; последние записи — о v26–v33 и прототипе Anaconda WebUI (a1–c6).
+- [stage-0.1-log.md](stage-0.1-log.md) — ход работ и все подтверждения; последние записи — о v26–v33, прототипе Anaconda WebUI (a1–c6) и GitHub-инфраструктуре 2026-12-31.
 - [acceptance-checklist.md](acceptance-checklist.md) — таблица A-01-*; у части пунктов уже есть отметки «подтверждено/частично».
-- [decisions.md](decisions.md) — D-019…D-035, особенно D-027 (native install), D-028 (HTTPS dev-CA), D-029 (офлайн-payload и containers-storage), D-030 (удобство пользователя, графический установщик, установка рядом с существующей ОС), D-031 (Anaconda WebUI как основа установщика) и D-032 (собственный слой интеграции загрузчика).
+- [decisions.md](decisions.md) — D-019…D-041, особенно D-027 (native install), D-028 (HTTPS dev-CA), D-029 (офлайн-payload и containers-storage), D-030 (удобство и установка рядом с ОС), D-031 (Anaconda WebUI), D-032 (слой интеграции загрузчика), D-035/D-036 (UEFI-загрузка), D-037…D-041 (GitHub, монорепозиторий, названия, светлая тема, каналы и режимы обновления).
 - [key-management.md](key-management.md), [recovery.md](recovery.md), [release-infrastructure.md](release-infrastructure.md).
+- [github-infrastructure.md](github-infrastructure.md) — GitHub-репозиторий, Releases, GHCR, Pages, Issues, Actions и поэтапный план GitHub-0…GitHub-3.
+- [naming-policy.md](naming-policy.md) и [upstream.md](upstream.md) — Zarya-названия на пользовательских поверхностях и правдивые сведения об upstream.
+- [light-theme.md](light-theme.md) — светлая тема входа и загрузки, палитра, работы и критерии проверки.
 - [installer-anaconda.md](installer-anaconda.md) — прототип графического установщика Anaconda WebUI (a1–c6), его ограничения и следующие шаги.
 - [handoff.md](handoff.md) — правила ведения и формат передачи этапа 0.2 (создавать только после закрытия 0.1).
 
 ## Состояние стенда
 
-- Рабочая копия: `D:\source\ZaryaOS`, ветка `main`, коммитов нет; `work/` в `.gitignore`.
+- Рабочая копия: `D:\source\ZaryaOS`, ветка `main`; `origin` — `https://github.com/YurinKonstantin/zarya-os.git` (приватный репозиторий); начальный коммит `edf41af` и последующие изменения отправлены. `work/` в `.gitignore` и в GitHub не импортирован. Старый `YurinKonstantin/ZaryaOS` не изменён.
 - VirtualBox; машины `zarya-builder` (4 vCPU, 8 ГБ, должна быть включена для реестра/сборки), `zarya-test` (UEFI-стенд, сейчас 8 ГБ RAM; на целевом диске `zarya-iso-target.vdi` прежняя v33 на `sda3` и установленная Zarya OS на `sda4` ext4 `/boot` и `sda5` btrfs `/`,`/home` — последняя установка выполнена с c4 при 4 ГБ RAM с ручным remount `/run` 3G, пользователь Zarya Test, `ztest`; меню GRUB предлагает новую Zarya OS по умолчанию и v33), `zarya-installed` (старая установленная v0.1-dev.5 для диагностики, выключена). Второй тестовый диск Fedora Cloud `C:\ZaryaOS-work\fedora-cloud-test.vdi` отключён от ВМ. На момент снимка `zarya-builder` запущена (реестр `zarya-registry` работает), `zarya-test` выключена; ISO отключён, загрузка с `disk`, сеть ВМ восстановлена (`nic1=nat`, `nic2=intnet` `zarya-net`), NVRAM (BootOrder с записью Zarya первой) сохранён в `work/vm/backup/zarya-test-c6-bootorder-final.nvram`.
 - Builder доступен по SSH: `tools\Invoke-BuilderSsh.ps1` (`127.0.0.1:2222`, ключ в `work\vm\keys\zarya_builder_ed25519`, known_hosts `work\vm\known_hosts_vbox`). Внутренний реестр `10.10.0.1:5000` доступен из ВМ через сеть `zarya-net` (`enp0s8`).
 - Контейнер реестра: rootful `zarya-registry`, HTTPS с dev-CA; данные `/home/zarya/registry-data`; TLS-конфиг `/home/zarya/registry-tls-config.yml`; сертификаты `/home/zarya/zarya-keys/registry-certs/`; CA установлен в builder trust и в образе. Health: `curl --cacert … https://10.10.0.1:5000/v2/` → 200; обычный HTTP → 400.
@@ -26,6 +29,14 @@
 - Целевой диск тестового стенда: `C:\ZaryaOS-work\zarya-iso-target.vdi` — прежняя v33 на `sda3` (пользователь `konstantin`) и установленная Zarya OS на `sda4`/`sda5` (пользователь Zarya Test, `ztest`; установка c4 при 4 ГБ RAM с ручным remount `/run`; меню GRUB: новая Zarya OS по умолчанию и v33). Второй тестовый диск `C:\ZaryaOS-work\fedora-cloud-test.vdi` (5 ГиБ, Fedora Cloud Base Generic 45; SHA-256 исходного qcow2 `50bdc5e7…2ad0`; на builder `/home/zarya/zarya-build/fedora-cloud-base-45.qcow2`) отключён от ВМ; при подключении его можно снова использовать для проверки интеграции. Root SSH на установленной Zarya OS не включён. Scratch: `C:\ZaryaOS-work\zarya-overlay.vdi` (live-оверлей). ISO отключён, порядок загрузки — `disk`, сеть ВМ восстановлена (`nic1=nat`, `nic2=intnet`); UEFI NVRAM текущего состояния — `work/vm/backup/zarya-test-c6-bootorder-final.nvram`.
 - Примечание: `zarya-test` иногда теряет регистрацию/имя в VirtualBox после сна хоста — помогает `VBoxManage unregistervm <uuid>` и `registervm …\zarya-test.vbox` без удаления дисков; доступ по UUID тоже работает. UUID менялся при пересоздании — смотрите `VBoxManage list vms`.
 - Подсказка: после чистой переустановки v33 профиль `zarya-update-test` для `enp0s8` с `10.10.0.2/24` отсутствует (он был в `/etc` прежней установки). Для сетевого `bootc update` создайте его заново и не забудьте про тестовый SSH-ключ/`systemd.wants=sshd.service` — в v33 они не устанавливались.
+
+## Обновление 2026-12-31: GitHub, названия, светлая тема
+
+- **GitHub-0 выполнен.** Создан отдельный приватный репозиторий `YurinKonstantin/zarya-os`; в `main` загружены код, документация, сайт-заготовка, шаблоны Issues и workflows. `origin` настроен. Проверочный workflow `Validate repository` успешно прошёл на начальном коммите (`gh run 52995833883`); `Deploy Zarya OS site` штатно пропущен, потому что репозиторий приватный. GitHub Pages не включён, GitHub Releases и GHCR-пакет ещё не создавались. Старый `ZaryaOS` не перезаписывался.
+- **План закреплён документами:** [github-infrastructure.md](github-infrastructure.md), [release-infrastructure.md](release-infrastructure.md), [release-policy.md](release-policy.md), [naming-policy.md](naming-policy.md), [upstream.md](upstream.md), [light-theme.md](light-theme.md); решения D-037…D-041; критерии A-01-10…A-01-16. `site/` содержит статический сайт Zarya OS; локальный предпросмотр — [снимок](assets/stage-0.1-github-site-preview.png).
+- **Ближайшие решения:** OQ-020 (публичность репозитория, доступность Pages и публичный трекер), OQ-021 (рабочие названия), OQ-022 (OAuth для Zarya Reports), OQ-023 (палитра светлой темы). Без OQ-020 нельзя честно включить Pages и внешние отчёты.
+- **Названия:** основной пользовательский интерфейс должен использовать Zarya Desktop, Zarya Kernel, Zarya Browser, Zarya Update, Zarya Reports, Zarya Installer, Zarya Login, Zarya Boot; upstream-названия остаются в правовой информации, технических документах и SBOM. Текущие About/Plymouth/вход ещё не приведены к новой политике.
+- **Светлая тема:** замечание принято (D-040). В текущем v33 обои и Plymouth тёмные; в следующей сборке нужны светлые обои, тема входа и Plymouth, проверка на HP-ноутбуке. Точная палитра — OQ-023.
 
 ## Что уже подтверждено (кратко, подробности в журнале)
 
@@ -61,7 +72,7 @@ A-01-01 закрыт 2026-12-27 (v29): собственный Plymouth splash п
 
 ## Первые шаги для следующего чата
 
-1. Прочитать README, журнал (последние 40–60 строк), чек-лист A-01-*.
+1. Прочитать README, журнал и A-01-*; сначала проверить GitHub-репозиторий и решить OQ-020 (публичность/Pages). GitHub-0 уже выполнен; следующий доступный шаг — GitHub-1: включить Pages, проверить сайт, затем первый alpha/stable-релиз после сборки подходящего носителя. Параллельно остаются c7: собрать ISO с исправлением выбора EFI/fedora, проверить автоматическую загрузку после установки и пункт Windows в GRUB; затем Wi-Fi в Anaconda WebUI, отдельный `/boot`, не-BLS Linux; отдельной сборкой — About с Zarya-названиями, светлая тема входа/загрузки, Firefox ESR, ru/en и доступность. В репозитории не размещать приватные ключи, `work/` и пользовательские данные.
    Сначала учесть D-030/OQ-019: приоритет следующей работы — графический установщик и установка рядом с существующей ОС; не повторять попытку на ноутбуке со старым текстовым мастером и не предлагать полное стирание диска как основной сценарий. Инструмент выбран (Anaconda WebUI, D-031); a3/c1/c2/c3 подтвердили установку и сохранность данных, брендинг сделан, собственный слой интеграции загрузчика — D-032. Офлайн-установка и запуск без сети подтверждены на c3; в c4 добавлены `iwlwifi-mvm-firmware` и `wireless-regdb`. Установка c5 на ноутбуке прошла; UEFI-загрузка не переключалась на Zarya — в c6 добавлен `%post --nochroot` (`uefi-boot-order.sh`), ставящий запись установленной системы первой в BootOrder и задающий BootNext. На реальном ноутбуке HP установка прошла; Zarya OS загружается через F9→Fedora, окно «О системе» подтверждено. Автоматическая загрузка не переключилась: на общем ESP есть запись ubuntu, и c6-скрипт мог выбрать её; выбор исправлен (только EFI/fedora), нужен ISO c7. Первый шаг — собрать ISO c7 и проверить автоматическую загрузку и пункт Windows в GRUB; на текущем ноутбуке можно поднять Fedora в BIOS (F10 → OS Boot Manager) или запустить исправленный скрипт; затем Wi-Fi в Anaconda WebUI, отдельный `/boot`, не-BLS Linux, откат загрузчика, ru/en/About/доступность.
 2. Проверить `VBoxManage list vms`; при необходимости запустить `zarya-builder` (`tools\Start-BuilderVm.ps1 -WaitSeconds 120`), затем `sudo podman start zarya-registry`; проверить HTTPS `curl --cacert …`.
 3. Выбрать один незакрытый критерий из таблицы и закрыть его воспроизводимым доказательством; перед пересборкой синхронизировать `image/` на builder, после изменений обновлять журнал/чек-лист.
@@ -73,7 +84,8 @@ A-01-01 закрыт 2026-12-27 (v29): собственный Plymouth splash п
 Ты — исполнитель продолжения этапа 0.1 Zarya OS («Своя основа и канал обновлений»).
 Рабочая копия: D:\source\ZaryaOS.
 Прочитай: README.md, docs/handoff-0.1-continuation.md, docs/stage-0.1-log.md (последние записи),
-docs/acceptance-checklist.md, docs/decisions.md (D-019…D-035), docs/key-management.md, docs/recovery.md.
+docs/acceptance-checklist.md, docs/decisions.md (D-019…D-041), docs/github-infrastructure.md,
+docs/naming-policy.md, docs/upstream.md, docs/light-theme.md, docs/key-management.md, docs/recovery.md.
 Сделай: закрой один-два незакрытых критерия A-01-* из таблицы в handoff-0.1-continuation.md,
 сохранив уже подтверждённые доказательства и обновив журнал/чек-лист; начни с наиболее доступного
 без физического железа пункта или с организации эталонного ПК/USB, если он доступен.
