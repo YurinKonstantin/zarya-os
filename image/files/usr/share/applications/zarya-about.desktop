@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=О системе Zarya OS
-Comment=Версии Zarya OS, базы, ядра, рабочего стола и браузера
+Comment=Версии Zarya OS, Zarya Kernel, Zarya Desktop и Zarya Browser
 Exec=/usr/bin/zarya-about
 Icon=help-about
 Terminal=false

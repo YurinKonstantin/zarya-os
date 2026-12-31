@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Правовая информация Zarya OS
+Comment=Upstream-компоненты, лицензии и правовые уведомления
+Exec=/usr/bin/zarya-about --legal
+Icon=help-about
+Terminal=false
+Categories=System;Settings;

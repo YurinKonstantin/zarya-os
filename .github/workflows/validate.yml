@@ -26,7 +26,7 @@ jobs:
         run: python3 tools/check-docs.py
 
       - name: Check Python syntax
-        run: python3 -m py_compile tools/check-docs.py tools/render-brand-assets.py tools/render-boot-assets.py
+        run: python3 -m py_compile tools/check-docs.py tools/release-parts.py tools/zarya_theme.py tools/render-brand-assets.py tools/render-boot-assets.py
 
       - name: Validate YAML files
         run: |

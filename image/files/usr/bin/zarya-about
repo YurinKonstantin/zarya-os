@@ -3,28 +3,70 @@ set -euo pipefail
 
 pretty_name="$(grep '^PRETTY_NAME=' /usr/lib/os-release | cut -d= -f2- | tr -d '"')"
 build_id="$(grep '^BUILD_ID=' /usr/lib/os-release | cut -d= -f2- | tr -d '"')"
-kernel="$(uname -r)"
-plasma="$(rpm -q --qf '%{VERSION}' plasma-desktop 2>/dev/null | head -1 || true)"
-[ -n "$plasma" ] || plasma="версия неизвестна"
-firefox="$(rpm -q --qf '%{VERSION}' firefox 2>/dev/null | head -1 || true)"
-[ -n "$firefox" ] || firefox="не установлен"
+kernel_full="$(uname -r)"
+kernel_short="${kernel_full%%-*}"
+desktop="$(rpm -q --qf '%{VERSION}' plasma-desktop 2>/dev/null | head -1 || true)"
+[ -n "$desktop" ] || desktop="версия неизвестна"
+browser="$(rpm -q --qf '%{VERSION}' firefox 2>/dev/null | head -1 || true)"
+[ -n "$browser" ] || browser="не установлен"
+product_version="${pretty_name#Zarya OS }"
 
-text="$(cat <<EOF
-Zarya OS: ${pretty_name#Zarya OS }
+main_text="$(cat <<EOF
+Zarya OS: ${product_version}
 Сборка: ${build_id}
-База: Fedora Linux 45 Kinoite (upstream)
-Ядро: ${kernel} (upstream)
-Рабочий стол: KDE Plasma ${plasma} (upstream)
-Браузер: Mozilla Firefox ${firefox} (upstream, пока не ESR)
+Zarya Kernel: ${kernel_short}
+Zarya Desktop: ${desktop}
+Zarya Browser: ${browser}
 
-Zarya OS — собственная сборка и установщик; пакетная база, рабочий стол и браузер остаются upstream-компонентами.
+Zarya OS — собственная сборка, оформление и установщик. Часть компонентов основана на upstream-технологиях; сведения о них и лицензиях — в разделе «Правовая информация».
 EOF
 )"
 
-if [ "${1:-}" = "--text" ]; then
-    printf '%s\n' "$text"
-elif command -v kdialog >/dev/null 2>&1; then
-    kdialog --title "О системе Zarya OS" --msgbox "$text"
+legal_text="$(cat <<EOF
+Правовая информация и upstream
+
+Zarya OS — производный продукт. Следующие компоненты сохраняют собственное происхождение и лицензии:
+
+• базовый образ: Fedora Linux 45 Kinoite (upstream, quay.io/fedora/fedora-kinoite);
+• ядро: Linux kernel ${kernel_full} (upstream-пакет базы);
+• рабочий стол: KDE Plasma ${desktop} (upstream; KDE Frameworks, KWin);
+• браузер: Mozilla Firefox ${browser} (upstream; пока не ESR);
+• загрузочный экран: Plymouth; экран входа: Plasma Login Manager;
+• установщик: Anaconda WebUI (upstream);
+• средства сборки и обновления: bootc/rpm-ostree, bootc-image-builder, podman, dnf, dracut.
+
+Собственные программы Zarya OS распространяются под GPL-3.0-or-later, собственные публичные библиотеки — под LGPL-3.0-or-later, документация — под CC BY-SA 4.0. Сторонние компоненты сохраняют собственные лицензии; их тексты и уведомления должны входить в поставку. Отображаемые названия Zarya не отменяют авторские права, товарные знаки и лицензионные обязательства upstream-компонентов.
+EOF
+)"
+
+mode="${1:-}"
+case "$mode" in
+    --text)
+        printf '%s\n' "$main_text"
+        exit 0
+        ;;
+    --legal-text)
+        printf '%s\n' "$legal_text"
+        exit 0
+        ;;
+    --legal|--help|-h|"")
+        ;;
+    *)
+        printf 'zarya-about: unknown option: %s\n' "$mode" >&2
+        exit 2
+        ;;
+esac
+
+if [ "$mode" = "--legal" ]; then
+    title="Правовая информация Zarya OS"
+    body="$legal_text"
 else
-    printf '%s\n' "$text"
+    title="О системе Zarya OS"
+    body="$main_text"
+fi
+
+if command -v kdialog >/dev/null 2>&1; then
+    kdialog --title "$title" --msgbox "$body"
+else
+    printf '%s\n\n%s\n' "$title" "$body"
 fi

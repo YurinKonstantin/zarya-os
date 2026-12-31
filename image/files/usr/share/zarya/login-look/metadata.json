@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Zarya OS"
+            }
+        ],
+        "Description": "Zarya Desktop light appearance",
+        "Id": "org.zarya.desktop",
+        "License": "GPL-2.0-or-later",
+        "Name": "Zarya Desktop"
+    }
+}

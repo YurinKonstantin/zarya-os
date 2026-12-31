@@ -1,10 +1,10 @@
 NAME="Zarya OS"
 ID=zarya
 ID_LIKE="fedora"
-VERSION="0.1-dev.33 (Kinoite base)"
+VERSION="0.1-dev.34"
 VERSION_ID=0.1
-PRETTY_NAME="Zarya OS 0.1-dev.33"
+PRETTY_NAME="Zarya OS 0.1-dev.34"
 ANSI_COLOR="0;36"
-VARIANT="Kinoite"
-VARIANT_ID=kinoite
-BUILD_ID=20261227.33
+VARIANT="Zarya OS"
+VARIANT_ID=zarya
+BUILD_ID=20261231.34

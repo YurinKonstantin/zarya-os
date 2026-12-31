@@ -72,4 +72,4 @@ RUN printf 'bootc --source-imgref containers-storage:%s --target-imgref %s\n\n%%
  && DRACUT_NO_XATTR=1 dracut --force -v --zstd --reproducible --no-hostonly --add anaconda "/usr/lib/modules/$kernver/initramfs.img" "$kernver"
 
 LABEL org.opencontainers.image.title="Zarya OS 0.1 graphical installer environment" \
-      org.opencontainers.image.version="0.1-dev.33-anaconda-c7"
+      org.opencontainers.image.version="0.1-dev.34-anaconda-c7"

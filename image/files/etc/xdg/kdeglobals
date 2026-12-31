@@ -1,0 +1,5 @@
+[KDE]
+LookAndFeelPackage=org.zarya.desktop
+
+[General]
+ColorScheme=ZaryaLight

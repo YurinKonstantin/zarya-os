@@ -13,6 +13,14 @@ RUN chmod 0755 /usr/bin/zarya-installer /usr/bin/zarya-about /usr/libexec/zarya-
  && mkdir -p /etc/containers/certs.d/10.10.0.1:5000 \
  && cp /etc/pki/containers/zarya-registry-ca.crt /etc/containers/certs.d/10.10.0.1:5000/ca.crt \
  && sed -i 's/^Image=Fedora$/Image=ZaryaOS/' /usr/share/plasma/look-and-feel/org.fedoraproject.*.desktop/contents/defaults \
+ && rm -rf /tmp/zarya-lnf /usr/share/plasma/look-and-feel/org.zarya.desktop \
+ && cp -a /usr/share/plasma/look-and-feel/org.kde.breeze.desktop /tmp/zarya-lnf \
+ && cp /usr/share/zarya/login-look/metadata.json /tmp/zarya-lnf/metadata.json \
+ && cp /usr/share/zarya/login-look/contents/defaults /tmp/zarya-lnf/contents/defaults \
+ && cp /usr/share/zarya/login-look/splash/Splash.qml /tmp/zarya-lnf/contents/splash/Splash.qml \
+ && mv /tmp/zarya-lnf /usr/share/plasma/look-and-feel/org.zarya.desktop \
+ && for splash in /usr/share/plasma/look-and-feel/org.kde.breeze*.desktop/contents/splash/Splash.qml /usr/share/plasma/look-and-feel/org.fedoraproject.*.desktop/contents/splash/Splash.qml; do [ -f "$splash" ] && cp /usr/share/zarya/login-look/splash/Splash.qml "$splash"; done \
+ && rm -rf /usr/share/zarya/login-look \
  && rm -f /etc/yum.repos.d/*.repo \
  && install -d /usr/share/plymouth/themes/zarya \
  && cp /usr/share/plymouth/themes/spinner/{entry.png,bullet.png,capslock.png,keyboard.png,lock.png,keymap-render.png} /usr/share/plymouth/themes/zarya/ \
@@ -20,5 +28,5 @@ RUN chmod 0755 /usr/bin/zarya-installer /usr/bin/zarya-about /usr/libexec/zarya-
  && DRACUT_NO_XATTR=1 dracut -vf "/usr/lib/modules/$kver/initramfs.img" "$kver"
 
 LABEL org.opencontainers.image.title="Zarya OS" \
-      org.opencontainers.image.version="0.1-dev.33" \
+      org.opencontainers.image.version="0.1-dev.34" \
       org.zarya.os.stage="0.1"
