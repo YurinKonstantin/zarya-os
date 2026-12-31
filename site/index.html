@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Zarya OS — настольная система с собственной установкой, обновлениями и светлым интерфейсом.">
+  <meta name="theme-color" content="#f7f9fd">
+  <title>Zarya OS — светлая настольная система</title>
+  <link rel="icon" href="assets/zarya-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="Zarya OS — в начало">
+      <img src="assets/zarya-mark.svg" alt="" width="36" height="36">
+      <span>Zarya OS</span>
+    </a>
+    <nav aria-label="Основная навигация">
+      <a href="#status">Статус</a>
+      <a href="#channels">Каналы</a>
+      <a href="#source">Исходный код</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">Настольная операционная система</p>
+        <h1 id="hero-title">Zarya OS</h1>
+        <p class="lead">Светлая система, в которой установка, обновление и восстановление продуманы как единый путь пользователя.</p>
+        <div class="actions">
+          <a class="button button-primary" href="https://github.com/YurinKonstantin/zarya-os/releases">Скачать сборку</a>
+          <a class="button button-secondary" href="https://github.com/YurinKonstantin/zarya-os">Открыть репозиторий</a>
+        </div>
+        <p class="status-line"><span class="dot" aria-hidden="true"></span> Этап 0.1 · ранняя разработка</p>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="sun"></div>
+        <div class="horizon horizon-back"></div>
+        <div class="horizon horizon-front"></div>
+        <div class="visual-caption">Zarya OS</div>
+      </div>
+    </section>
+
+    <section class="section" id="status" aria-labelledby="status-title">
+      <div class="section-heading">
+        <p class="eyebrow">Что уже сделано</p>
+        <h2 id="status-title">Основа, которую можно проверить</h2>
+        <p>Проект развивается от работающей системы к собственной платформе. Ниже — фактическое состояние, без обещаний о готовом продукте.</p>
+      </div>
+
+      <div class="cards">
+        <article class="card">
+          <span class="card-number">01</span>
+          <h3>Установка</h3>
+          <p>Графический установщик с собственным оформлением. Установка рядом с существующей системой, офлайн-режим и интеграция загрузчика проверяются на виртуальной машине и ноутбуке.</p>
+        </article>
+        <article class="card">
+          <span class="card-number">02</span>
+          <h3>Обновления</h3>
+          <p>Атомарный образ системы, подпись и откат уже проверены. Следующий шаг — собственный клиент обновления с каналами stable и alpha через GitHub.</p>
+        </article>
+        <article class="card">
+          <span class="card-number">03</span>
+          <h3>Внешний вид</h3>
+          <p>Собственные обои и загрузочный экран. В следующих сборках — более светлая тема входа и загрузки, собственные названия компонентов и единая дизайн-система.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section section-tinted" id="channels" aria-labelledby="channels-title">
+      <div class="section-heading">
+        <p class="eyebrow">Релизы</p>
+        <h2 id="channels-title">Два канала — разные ожидания</h2>
+        <p>Все сборки публикуются в GitHub Releases. Стабильные версии и альфы для тестирования различаются заранее.</p>
+      </div>
+
+      <div class="channel-grid">
+        <article class="channel-card">
+          <h3>Стабильный канал</h3>
+          <p>Проверенные версии для повседневной работы. Обновления предлагаются, но не ставятся принудительно.</p>
+          <a href="https://github.com/YurinKonstantin/zarya-os/releases">Смотреть релизы <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="channel-card channel-card-alpha">
+          <h3>Альфа-канал</h3>
+          <p>Новые возможности и исправления до стабильного выпуска. Могут быть ошибки и незавершённые изменения; включается только явно.</p>
+          <a href="https://github.com/YurinKonstantin/zarya-os/releases">Смотреть альфа-сборки <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="source" aria-labelledby="source-title">
+      <div class="section-heading">
+        <p class="eyebrow">Открытая разработка</p>
+        <h2 id="source-title">Код, задачи и планы — в одном месте</h2>
+        <p>Исходники, документация, обсуждение ошибок и решения о развитии системы находятся в GitHub. История изменений и ограничения не скрываются.</p>
+      </div>
+
+      <div class="links">
+        <a href="https://github.com/YurinKonstantin/zarya-os">
+          <strong>Исходный код</strong>
+          <span>Репозиторий Zarya OS</span>
+        </a>
+        <a href="https://github.com/YurinKonstantin/zarya-os/issues">
+          <strong>Ошибки и предложения</strong>
+          <span>GitHub Issues</span>
+        </a>
+        <a href="https://github.com/YurinKonstantin/zarya-os/tree/main/docs">
+          <strong>Документация</strong>
+          <span>Архитектура, установщик, лицензии и планы</span>
+        </a>
+      </div>
+
+      <p class="note">Сайт развивается вместе с системой. Сведения о сторонних компонентах, их версиях и лицензиях приведены в технической документации репозитория.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div>
+      <img src="assets/zarya-mark.svg" alt="" width="28" height="28">
+      <span>Zarya OS</span>
+    </div>
+    <p>Личный проект. Статус разработки и ограничения публикуются в репозитории.</p>
+  </footer>
+</body>
+</html>

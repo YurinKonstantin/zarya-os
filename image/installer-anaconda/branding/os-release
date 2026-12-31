@@ -1,0 +1,10 @@
+NAME="Zarya OS"
+VERSION="0.1-dev.33"
+RELEASE_TYPE=stable
+ID=fedora
+ID_LIKE="fedora"
+VERSION_ID=45
+PRETTY_NAME="Zarya OS 0.1-dev.33"
+ANSI_COLOR="0;38;2;240;164;74"
+LOGO=zarya-logo
+DEFAULT_HOSTNAME="zarya"

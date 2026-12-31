@@ -1,0 +1,93 @@
+name: Ошибка в Zarya OS
+description: Установка, загрузка, обновление, рабочий стол или другое поведение системы
+title: "[Ошибка] "
+labels:
+  - bug
+  - needs-triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо за отчёт. Не вставляйте пароли, токены, приватные ключи, серийные номера и личные файлы.
+        Журналы и снимки экрана прикладывайте только после проверки и удаления чувствительных данных.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Что произошло
+      description: Кратко опишите проблему и что вы ожидали увидеть вместо этого.
+      placeholder: Например, после обновления система загружается в аварийный режим.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Шаги воспроизведения
+      description: Напишите, как повторить проблему с самого начала.
+      placeholder: |
+        1. Загрузиться с ISO ...
+        2. Выбрать ...
+        3. Нажать ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Версия Zarya OS и сборка
+      description: Указано в окне «О системе» или в настройках обновления.
+      placeholder: "0.1-dev.33, сборка 20261227.33"
+    validations:
+      required: true
+  - type: dropdown
+    id: channel
+    attributes:
+      label: Канал
+      options:
+        - stable
+        - alpha
+        - не знаю
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Компонент
+      options:
+        - Установщик
+        - Загрузка и загрузочный экран
+        - Экран входа
+        - Обновление и откат
+        - Рабочий стол
+        - Браузер
+        - Сеть и Wi-Fi
+        - Документация или сайт
+        - Другое
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Оборудование и окружение
+      description: Модель ПК/ноутбука или параметры виртуальной машины; версия прошивки, если известна.
+      placeholder: HP ..., 4 ГБ RAM, VirtualBox 7.x, UEFI, Secure Boot выключен.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Проверенные журналы и вложения
+      description: Только после удаления секретов и личных данных. Можно приложить файлы перетаскиванием.
+      placeholder: |
+        Что удалено из журнала:
+        - ...
+        Ссылка или файл:
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Подтверждение перед публикацией
+      options:
+        - label: Я проверил(а) отчёт и удалил(а) пароли, токены, ключи, серийные номера и личные данные.
+          required: true
+        - label: Я понимаю, что текст этого Issue будет опубликован в GitHub и доступен другим пользователям.
+          required: true

@@ -1,0 +1,28 @@
+{
+  "default": [
+    {
+      "type": "reject"
+    }
+  ],
+  "transports": {
+    "containers-storage": {
+      "": [
+        {
+          "type": "insecureAcceptAnything"
+        }
+      ]
+    },
+    "docker": {
+      "10.10.0.1:5000/zarya-os": [
+        {
+          "type": "sigstoreSigned",
+          "keyPath": "/etc/pki/containers/zarya-cosign.pub",
+          "signedIdentity": {
+            "type": "exactRepository",
+            "dockerRepository": "10.10.0.1:5000/zarya-os"
+          }
+        }
+      ]
+    }
+  }
+}

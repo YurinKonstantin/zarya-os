@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+config=/var/lib/zarya/firstboot.env
+if [ ! -f "$config" ]; then
+    exit 0
+fi
+
+set -a
+# shellcheck disable=SC1090
+. "$config"
+set +a
+
+username="${ZARYA_FIRSTBOOT_USER:-}"
+hostname="${ZARYA_FIRSTBOOT_HOSTNAME:-}"
+password_hash="${ZARYA_FIRSTBOOT_PASSWORD_HASH:-}"
+[ -n "$username" ] || { echo "zarya-firstboot: empty username" >&2; exit 1; }
+[ -n "$hostname" ] || { echo "zarya-firstboot: empty hostname" >&2; exit 1; }
+[ -n "$password_hash" ] || { echo "zarya-firstboot: empty password hash" >&2; exit 1; }
+
+if ! id -u "$username" >/dev/null 2>&1; then
+    useradd --create-home --groups wheel --shell /bin/bash "$username"
+fi
+printf '%s:%s\n' "$username" "$password_hash" | chpasswd -e
+hostnamectl set-hostname "$hostname" 2>/dev/null || hostname "$hostname" || true
+rm -f "$config"
+echo "zarya-firstboot: account $username is ready"

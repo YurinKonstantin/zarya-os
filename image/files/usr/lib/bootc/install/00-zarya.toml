@@ -1,0 +1,4 @@
+# Applied by `bootc install to-disk`: show the Zarya Plymouth theme during the
+# whole boot and keep the kernel log out of the graphical console.
+[install]
+kargs = ["rhgb", "quiet"]

@@ -1,0 +1,192 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Zarya OS installer prototype
+
+Usage:
+  zarya-installer --target /dev/sdX --username NAME --hostname NAME \
+      --password-stdin [--ssh-key FILE] [--yes]
+
+The target block device is completely erased. Password is read from the first
+line of standard input. --ssh-key installs a root SSH key and enables sshd for
+testing; omit it for normal local installation.
+EOF
+}
+
+die() { echo "zarya-installer: $*" >&2; exit 1; }
+
+target=''
+username=''
+hostname=''
+password_stdin=0
+assume_yes=0
+ssh_key=''
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --target) target="${2:-}"; shift 2 ;;
+        --username) username="${2:-}"; shift 2 ;;
+        --hostname) hostname="${2:-}"; shift 2 ;;
+        --password-stdin) password_stdin=1; shift ;;
+        --ssh-key) ssh_key="${2:-}"; shift 2 ;;
+        --yes) assume_yes=1; shift ;;
+        --help|-h) usage; exit 0 ;;
+        *) die "unknown option: $1" ;;
+    esac
+done
+
+[ "$(id -u)" -eq 0 ] || die "must run as root"
+[ -b "$target" ] || die "target is not a block device: $target"
+[ -n "$username" ] || die "--username is required"
+[ -n "$hostname" ] || die "--hostname is required"
+[[ "$username" =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid username"
+[ "$username" != 'root' ] || die "username must not be root"
+[[ "$hostname" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || die "invalid hostname"
+[ "$password_stdin" -eq 1 ] || die "--password-stdin is required"
+if [ -n "$ssh_key" ]; then
+    [ -r "$ssh_key" ] || die "SSH public key is not readable: $ssh_key"
+fi
+command -v podman >/dev/null || die "podman is not installed"
+command -v openssl >/dev/null || die "openssl is not installed"
+
+size_bytes="$(lsblk -bndo SIZE "$target" | head -1)"
+[ -n "$size_bytes" ] || die "cannot determine target size"
+[ "$size_bytes" -ge 20000000000 ] || die "target is smaller than 20 GB"
+
+if [ "$assume_yes" -ne 1 ]; then
+    printf 'ALL DATA ON %s WILL BE ERASED. Type ERASE %s to continue: ' "$target" "$target"
+    read -r confirmation
+    [ "$confirmation" = "ERASE $target" ] || die "aborted"
+fi
+
+IFS= read -r password || true
+[ -n "$password" ] || die "empty password"
+
+image_ref="${ZARYA_INSTALL_IMAGE:-10.10.0.1:5000/zarya-os:0.1-dev}"
+local_image=0
+if command -v podman >/dev/null 2>&1 && podman image exists "$image_ref" >/dev/null 2>&1; then
+    local_image=1
+fi
+if [ "${ZARYA_INSTALL_NATIVE:-0}" = "1" ]; then
+    native_args=(
+        install to-disk
+        --generic-image
+        --filesystem xfs
+        --wipe
+        --target-imgref "$image_ref"
+    )
+    if [ "$local_image" -eq 1 ]; then
+        native_args+=(--source-imgref "containers-storage:$image_ref")
+        echo "[zarya-installer] installing the Zarya OS image embedded in the install media"
+    else
+        native_args+=(--source-imgref "docker://$image_ref" --enforce-container-sigpolicy)
+        echo "[zarya-installer] direct bootc install from $image_ref to $target"
+    fi
+    if [ -n "$ssh_key" ]; then
+        native_args+=(
+            --root-ssh-authorized-keys "$ssh_key"
+            --karg=systemd.wants=sshd.service
+        )
+    fi
+    bootc "${native_args[@]}" "$target"
+else
+    outdir="$(mktemp -d /run/zarya-installer-out.XXXXXX)"
+    chmod 0755 "$outdir"
+    cat > "$outdir/policy.json" <<'EOF'
+{
+  "default": [{"type": "reject"}],
+  "transports": {
+    "containers-storage": {
+      "": [{"type": "insecureAcceptAnything"}]
+    }
+  }
+}
+EOF
+    chmod 0644 "$outdir/policy.json"
+
+    install_args=(
+        install to-disk
+        --generic-image
+        --filesystem xfs
+        --wipe
+    )
+    if [ -n "$ssh_key" ]; then
+        cp "$ssh_key" "$outdir/authorized_keys"
+        chmod 0644 "$outdir/authorized_keys"
+        install_args+=(
+            --root-ssh-authorized-keys /output/authorized_keys
+            --karg=systemd.wants=sshd.service
+        )
+    fi
+
+    if [ "$local_image" -eq 1 ]; then
+        echo "[zarya-installer] installing the Zarya OS image embedded in the install media"
+    else
+        echo "[zarya-installer] pulling the signed Zarya OS image and installing it to $target"
+    fi
+    podman run --rm --privileged --pid=host --ipc=host \
+        --security-opt label=type:unconfined_t \
+        -v /dev:/dev \
+        -v /var/lib/containers:/var/lib/containers \
+        -v "$outdir:/output:z" \
+        -v "$outdir/policy.json:/etc/containers/policy.json:ro,z" \
+        "$image_ref" bootc "${install_args[@]}" "$target"
+    rm -rf "$outdir"
+fi
+
+mapfile -t roots < <(lsblk -nrpo NAME,FSTYPE "$target" | awk '$2 == "xfs" { print $1 }')
+[ "${#roots[@]}" -eq 1 ] || die "expected exactly one XFS root partition on $target"
+
+own_mnt=0
+mnt=""
+cleanup() {
+    if [ "$own_mnt" -eq 1 ]; then
+        if mountpoint -q "$mnt"; then
+            umount "$mnt" || true
+        fi
+        rmdir "$mnt" 2>/dev/null || true
+    fi
+}
+trap cleanup EXIT
+existing_mount="$(findmnt -rn -o TARGET -S "${roots[0]}" 2>/dev/null | head -1 || true)"
+if [ -n "$existing_mount" ] && touch "$existing_mount/.zarya-rw-test" 2>/dev/null; then
+    rm -f "$existing_mount/.zarya-rw-test"
+    mnt="$existing_mount"
+    echo "[zarya-installer] using existing writable mount at $mnt"
+else
+    if [ -n "$existing_mount" ]; then
+        echo "[zarya-installer] target already mounted at $existing_mount; unmounting it"
+        umount "$existing_mount" 2>/dev/null || umount -l "$existing_mount" 2>/dev/null || true
+    fi
+    mnt="$(mktemp -d /run/zarya-installer.XXXXXX)"
+    own_mnt=1
+    parent_disk="$(lsblk -no PKNAME "${roots[0]}" 2>/dev/null | head -1)"
+    if [ -n "$parent_disk" ]; then
+        blockdev --setrw "/dev/$parent_disk" 2>/dev/null || true
+    fi
+    blockdev --setrw "${roots[0]}" 2>/dev/null || true
+    echo "[zarya-installer] ${roots[0]} read-only=$(blockdev --getro "${roots[0]}" 2>/dev/null || echo unknown)"
+    mount -o rw "${roots[0]}" "$mnt"
+fi
+
+vardir="$mnt/ostree/deploy/default/var"
+[ -d "$vardir" ] || die "cannot find installed /var"
+mkdir -p "$vardir/lib/zarya"
+umask 077
+
+password_hash="$(printf '%s' "$password" | openssl passwd -6 -stdin)"
+[ -n "$password_hash" ] || die "failed to hash password"
+
+config="$vardir/lib/zarya/firstboot.env"
+{
+    printf "ZARYA_FIRSTBOOT_USER='%s'\n" "$username"
+    printf "ZARYA_FIRSTBOOT_HOSTNAME='%s'\n" "$hostname"
+    printf "ZARYA_FIRSTBOOT_PASSWORD_HASH='%s'\n" "$password_hash"
+} > "$config"
+chmod 600 "$config"
+cleanup
+trap - EXIT
+
+echo "[zarya-installer] installation complete; the account will be created on first boot"

@@ -1,0 +1,16 @@
+label: "ZaryaOS"
+kernel_args:
+  - rd.overlay=LABEL=ZARYA-OVERLAY
+  - rd.live.overlay.nouserconfirmprompt
+  - rhgb
+  - quiet
+  # The live installer is interactive on tty1; the installed system's display
+  # manager must not take that VT over while the installer is waiting for input.
+  - systemd.mask=plasmalogin.service
+  - systemd.mask=display-manager.service
+grub2:
+  timeout: 10
+  entries:
+    - name: "Zarya OS 0.1 installer"
+      linux: ${kernelpath} ${root}
+      initrd: ${initrdpath}

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+pretty_name="$(grep '^PRETTY_NAME=' /usr/lib/os-release | cut -d= -f2- | tr -d '"')"
+build_id="$(grep '^BUILD_ID=' /usr/lib/os-release | cut -d= -f2- | tr -d '"')"
+kernel="$(uname -r)"
+plasma="$(rpm -q --qf '%{VERSION}' plasma-desktop 2>/dev/null | head -1 || true)"
+[ -n "$plasma" ] || plasma="версия неизвестна"
+firefox="$(rpm -q --qf '%{VERSION}' firefox 2>/dev/null | head -1 || true)"
+[ -n "$firefox" ] || firefox="не установлен"
+
+text="$(cat <<EOF
+Zarya OS: ${pretty_name#Zarya OS }
+Сборка: ${build_id}
+База: Fedora Linux 45 Kinoite (upstream)
+Ядро: ${kernel} (upstream)
+Рабочий стол: KDE Plasma ${plasma} (upstream)
+Браузер: Mozilla Firefox ${firefox} (upstream, пока не ESR)
+
+Zarya OS — собственная сборка и установщик; пакетная база, рабочий стол и браузер остаются upstream-компонентами.
+EOF
+)"
+
+if [ "${1:-}" = "--text" ]; then
+    printf '%s\n' "$text"
+elif command -v kdialog >/dev/null 2>&1; then
+    kdialog --title "О системе Zarya OS" --msgbox "$text"
+else
+    printf '%s\n' "$text"
+fi

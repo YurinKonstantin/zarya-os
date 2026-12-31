@@ -1,0 +1,64 @@
+name: Validate repository
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Docs, YAML and shell
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check links and accidental secrets
+        run: python3 tools/check-docs.py
+
+      - name: Check Python syntax
+        run: python3 -m py_compile tools/check-docs.py tools/render-brand-assets.py tools/render-boot-assets.py
+
+      - name: Validate YAML files
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 - <<'PY'
+          from pathlib import Path
+          import sys
+          import yaml
+
+          paths = []
+          for pattern in (
+              ".github/**/*.yml",
+              ".github/**/*.yaml",
+              "image/**/*.yml",
+              "image/**/*.yaml",
+          ):
+              paths.extend(Path(".").glob(pattern))
+
+          broken = False
+          for path in sorted(set(paths)):
+              try:
+                  with path.open(encoding="utf-8") as handle:
+                      list(yaml.safe_load_all(handle))
+                  print(f"ok {path}")
+              except Exception as exc:
+                  broken = True
+                  print(f"FAIL {path}: {exc}", file=sys.stderr)
+          sys.exit(1 if broken else 0)
+          PY
+
+      - name: Check shell syntax
+        run: |
+          set -euo pipefail
+          find . -path ./.git -prune -o -name '*.sh' -type f -print0 |
+            xargs -0 -r -n1 bash -n

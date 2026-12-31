@@ -1,0 +1,13 @@
+[Unit]
+Description=Zarya OS first boot account setup
+ConditionPathExists=/var/lib/zarya/firstboot.env
+After=local-fs.target
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/zarya-firstboot
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

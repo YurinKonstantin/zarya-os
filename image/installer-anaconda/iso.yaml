@@ -1,0 +1,10 @@
+label: "ZaryaOS"
+kernel_args:
+  - rd.live.overlay.nouserconfirmprompt
+  - inst.webui
+grub2:
+  timeout: 10
+  entries:
+    - name: "Install Zarya OS 0.1"
+      linux: ${kernelpath} ${root}
+      initrd: ${initrdpath}

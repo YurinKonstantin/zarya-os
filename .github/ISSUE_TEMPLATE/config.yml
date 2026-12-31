@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Документация Zarya OS
+    url: https://github.com/YurinKonstantin/zarya-os/tree/main/docs
+    about: Текущее состояние, установка, решения, ограничения и лицензии.
+  - name: Загрузки и релизы
+    url: https://github.com/YurinKonstantin/zarya-os/releases
+    about: Стабильные и альфа-сборки.

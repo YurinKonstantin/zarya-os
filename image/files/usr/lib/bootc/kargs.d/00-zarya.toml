@@ -1,0 +1,3 @@
+# bootc applies the same arguments on upgrades so an installed system also gets
+# the Zarya boot splash, not only a fresh installation.
+kargs = ["rhgb", "quiet"]

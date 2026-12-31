@@ -1,0 +1,75 @@
+FROM quay.io/fedora/fedora-bootc:45
+
+ARG CONTAINER_NAME=10.10.0.1:5000/zarya-os:0.1-dev
+
+# Graphical Anaconda WebUI installer environment.  The image being installed is
+# passed separately with --bootc-installer-payload-ref when the ISO is built.
+RUN dnf install -qy \
+    anaconda \
+    anaconda-install-img-deps \
+    anaconda-dracut \
+    dracut-config-generic \
+    dracut-network \
+    dracut-live \
+    net-tools \
+    iwlwifi-mvm-firmware \
+    wireless-regdb \
+    grub2-efi-x64-cdboot \
+    plymouth \
+    cockpit-ws \
+    cockpit-bridge \
+    anaconda-webui \
+    firefox \
+    gnome-kiosk \
+    mesa-dri-drivers \
+    default-fonts-core-sans \
+    jq \
+    xorriso \
+    squashfs-tools \
+  && dnf clean all
+
+RUN mkdir -p /boot/efi && cp -ra /usr/lib/efi/*/*/EFI /boot/efi
+
+COPY iso.yaml /usr/lib/image-builder/bootc/iso.yaml
+COPY live-dracut.conf /usr/lib/dracut/dracut.conf.d/40-zarya-live.conf
+COPY policy.json /etc/containers/policy.json
+
+# Zarya OS branding of the Anaconda WebUI.  The machine-readable os-release
+# identity stays ID=fedora / VERSION_ID=45 so that Anaconda keeps selecting the
+# Fedora/bootc product profile; only the user-visible product name changes.
+COPY branding/branding.css /usr/share/cockpit/branding/fedora-45/branding.css
+COPY branding/logo.png /usr/share/cockpit/branding/fedora-45/logo.png
+COPY branding/logo.png /usr/share/cockpit/branding/default/logo.png
+COPY branding/os-release /etc/zarya-installer-os-release
+COPY branding/patch-webui.py /usr/libexec/zarya-patch-webui.py
+COPY boot-integrate.sh /usr/share/anaconda/zarya-boot-integrate.sh
+COPY uefi-boot-order.sh /usr/share/anaconda/zarya-uefi-boot-order.sh
+
+RUN printf 'bootc --source-imgref containers-storage:%s --target-imgref %s\n\n%%pre --interpreter=/bin/bash\n# bootc imports the image through /var/tmp on the live overlay, whose upperdir\n# lives on /run (tmpfs, about 20%% of RAM). On low-RAM machines (4 GB) that\n# tmpfs is too small, so enlarge it when /run is smaller than 3 GiB.\ncur=$(df --output=size /run 2>/dev/null | tail -n 1 | tr -d " " || true)\nif [ -n "$cur" ] && [ "$cur" -lt 3145728 ] 2>/dev/null; then mount -o remount,size=3G /run 2>/dev/null || true; fi\n%%end\n\n%%post --interpreter=/bin/bash\n' "$CONTAINER_NAME" "$CONTAINER_NAME" > /usr/share/anaconda/interactive-defaults.ks \
+ && cat /usr/share/anaconda/zarya-boot-integrate.sh >> /usr/share/anaconda/interactive-defaults.ks \
+ && printf '\n%%end\n\n%%post --nochroot --interpreter=/bin/bash\n' >> /usr/share/anaconda/interactive-defaults.ks \
+ && cat /usr/share/anaconda/zarya-uefi-boot-order.sh >> /usr/share/anaconda/interactive-defaults.ks \
+ && printf '\n%%end\n' >> /usr/share/anaconda/interactive-defaults.ks \
+ && echo "install:x:0:0:root:/root:/usr/libexec/anaconda/run-anaconda" >> /etc/passwd \
+ && echo "install::14438:0:99999:7:::" >> /etc/shadow \
+ && passwd -d root \
+ && mv /usr/share/anaconda/list-harddrives-stub /usr/bin/list-harddrives \
+ && mv /etc/yum.repos.d /etc/anaconda.repos.d \
+ && ln -sf /lib/systemd/system/anaconda.target /etc/systemd/system/default.target \
+ && rm -f /usr/lib/systemd/system-generators/systemd-gpt-auto-generator \
+ && ln -sf /usr/lib/systemd/system/anaconda-shell@.service /usr/lib/systemd/system/autovt@.service \
+ && mkdir -p /usr/lib/systemd/logind.conf.d \
+ && printf '[Login]\nReserveVT=2\n' > /usr/lib/systemd/logind.conf.d/anaconda-shell.conf \
+ && mkdir -p /etc/systemd/user/pipewire.service.d /etc/systemd/user/pipewire.socket.d \
+ && printf '[Unit]\nConditionUser=\n' > /etc/systemd/user/pipewire.service.d/allowroot.conf \
+ && printf '[Unit]\nConditionUser=\n' > /etc/systemd/user/pipewire.socket.d/allowroot.conf \
+ && mkdir -p "$(realpath /root)" \
+ && cp /etc/zarya-installer-os-release /usr/lib/os-release \
+ && rm -f /etc/zarya-installer-os-release \
+ && python3 /usr/libexec/zarya-patch-webui.py \
+ && rm -f /usr/libexec/zarya-patch-webui.py \
+ && kernver="$(ls /usr/lib/modules | head -1)" \
+ && DRACUT_NO_XATTR=1 dracut --force -v --zstd --reproducible --no-hostonly --add anaconda "/usr/lib/modules/$kernver/initramfs.img" "$kernver"
+
+LABEL org.opencontainers.image.title="Zarya OS 0.1 graphical installer environment" \
+      org.opencontainers.image.version="0.1-dev.33-anaconda-c7"

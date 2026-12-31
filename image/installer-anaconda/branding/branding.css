@@ -1,0 +1,61 @@
+/* SPDX-License-Identifier: LGPL-2.1-or-later
+ *
+ * Zarya OS installer branding for the Cockpit/Anaconda WebUI header.
+ * Based on Cockpit's Fedora Linux 45 branding stylesheet; the palette,
+ * logo and masthead background are Zarya OS-specific.
+ */
+
+#badge {
+    inline-size: 225px;
+    block-size: 80px;
+    background-image: url("logo.png");
+    background-size: contain;
+    background-repeat: no-repeat;
+}
+
+#brand::before {
+    content: "${NAME} <b>${VARIANT}</b>";
+}
+
+.anaconda {
+    /* Zarya OS palette: night sky and sunrise. */
+    --brand-default-light: #f3ad63;
+    --brand-default: #b35c1a;
+    --brand-default-dark: #8f4812;
+
+    .logo {
+        background-image: url("logo.png");
+        /* The upstream WebUI applies a white-out filter for its own dark
+           theme.  Our emblem is already designed for the dark masthead. */
+        filter: none !important;
+        mix-blend-mode: normal !important;
+    }
+}
+
+:not(.pf-v6-theme-dark) .anaconda {
+    /* Default (light theme) token mapping */
+    --pf-t--global--color--brand--default: var(--brand-default);
+    --pf-t--global--color--brand--hover: var(--brand-default-dark);
+}
+
+.pf-v6-theme-dark .anaconda {
+    --pf-t--global--color--brand--default: var(--brand-default-light);
+    --pf-t--global--color--brand--hover: var(--brand-default);
+}
+
+/* Installer masthead: night sky on the left, dawn glow on the right.
+   The WebUI paints its top banner with a brand-coloured radial gradient on
+   the first page-main-section, so override that selector as well. */
+.anaconda .pf-v6-c-masthead,
+.anaconda .pf-v6-c-page__main-group > .pf-v6-c-page__main-section:first-child {
+    background-color: #0a1322 !important;
+    background-image: linear-gradient(100deg, #07101d 0%, #102238 42%, #1b2e44 68%, #3a261c 100%) !important;
+    color: #f5f7fa;
+}
+
+/* The upstream success screen offers feedback in the Fedora discussion
+   forum.  Zarya OS does not have its own feedback channel yet, so do not
+   send users to the upstream forum under a Zarya-branded heading. */
+.anaconda .feedback-section {
+    display: none !important;
+}

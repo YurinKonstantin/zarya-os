@@ -1,0 +1,50 @@
+name: Отзыв об альфа-сборке
+description: Замечание или предложение по предрелизной сборке Zarya OS
+title: "[Alpha] "
+labels:
+  - alpha
+  - feedback
+  - needs-triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Альфа-сборки нужны для проверки новых возможностей. Ошибки ожидаемы, но каждая из них должна быть описана.
+        Не прикладывайте секреты и личные данные.
+  - type: input
+    id: version
+    attributes:
+      label: Альфа-сборка
+      placeholder: "0.1-dev.34-alpha.1"
+    validations:
+      required: true
+  - type: textarea
+    id: feedback
+    attributes:
+      label: Что вы проверили и что получилось
+      description: Опишите сценарий, результат и ожидание.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Оборудование или виртуальная машина
+      placeholder: HP ..., 4 ГБ RAM, UEFI; или VirtualBox 8 ГБ, UEFI.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Журналы и вложения
+      description: Только проверенные данные без секретов.
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Подтверждение перед публикацией
+      options:
+        - label: Я проверил(а) текст и вложения и удалил(а) секреты и личные данные.
+          required: true
+        - label: Я понимаю, что текст этого Issue будет опубликован в GitHub.
+          required: true

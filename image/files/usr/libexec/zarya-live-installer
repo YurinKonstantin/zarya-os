@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export ZARYA_INSTALL_NATIVE=1
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "zarya-live-installer: must run as root" >&2
+    exit 1
+fi
+
+# Development registry on the isolated test network. This fallback is active
+# only while the default image reference still points at the local dev registry.
+if [ "${ZARYA_INSTALL_IMAGE:-10.10.0.1:5000/zarya-os:0.1-dev}" = "10.10.0.1:5000/zarya-os:0.1-dev" ]; then
+    echo "Network interfaces:"
+    ip -br link || true
+    dev="${ZARYA_DEV_NET_IFACE:-}"
+    if [ -z "$dev" ] && [ -e /sys/class/net/enp0s8 ]; then
+        dev=enp0s8
+    elif [ -z "$dev" ]; then
+        default_dev="$(ip -o route show default 2>/dev/null | awk '{ print $5; exit }')"
+        for p in /sys/class/net/*; do
+            n="${p##*/}"
+            [ "$n" = "$default_dev" ] && continue
+            [ "$n" = "lo" ] && continue
+            [ "$(cat "$p/type" 2>/dev/null)" = "1" ] || continue
+            [ -e "$p/device" ] || continue
+            dev="$n"
+            break
+        done
+    fi
+    if [ -n "$dev" ] && [ -e "/sys/class/net/$dev" ]; then
+        echo "Configuring the test update network on $dev..."
+        for attempt in 1 2 3; do
+            nmcli connection delete zarya-installer-dev >/dev/null 2>&1 || true
+            if nmcli connection add type ethernet con-name zarya-installer-dev ifname "$dev" \
+                ipv4.method manual ipv4.addresses 10.10.0.2/24 ipv4.never-default yes \
+                connection.autoconnect yes >/dev/null 2>&1; then
+                nmcli connection up zarya-installer-dev >/dev/null 2>&1 && break
+            fi
+            sleep 2
+        done
+        ip link set "$dev" up 2>/dev/null || true
+        ip addr replace 10.10.0.2/24 dev "$dev" 2>/dev/null || true
+        ip -4 -br addr show dev "$dev" || true
+        if timeout 3 bash -c 'exec 3<>/dev/tcp/10.10.0.1/5000' 2>/dev/null; then
+            echo "Test registry is reachable."
+        else
+            echo "Test registry is NOT reachable."
+        fi
+    else
+        echo "No extra Ethernet interface found for the test network."
+    fi
+fi
+
+image_ref="${ZARYA_INSTALL_IMAGE:-10.10.0.1:5000/zarya-os:0.1-dev}"
+payload_present=0
+if podman image exists "$image_ref" >/dev/null 2>&1; then
+    payload_present=1
+    echo "Using the Zarya OS image embedded in this live media."
+fi
+
+# Keep podman storage directly on the disk-backed scratch filesystem instead
+# of nesting overlay storage inside the live overlay's upper directory. This
+# is only for the network install: the embedded payload lives in the live
+# root's /var/lib/containers/storage and must stay visible.
+scratch_dev=/dev/disk/by-label/ZARYA-OVERLAY
+if [ "$payload_present" -eq 0 ] && [ -b "$scratch_dev" ]; then
+    mkdir -p /run/zarya-scratch
+    if mount "$scratch_dev" /run/zarya-scratch 2>/dev/null; then
+        mkdir -p /run/zarya-scratch/containers
+        mkdir -p /var/lib/containers
+        if mount --bind /run/zarya-scratch/containers /var/lib/containers 2>/dev/null; then
+            echo "Using disk-backed container storage."
+        fi
+    fi
+fi
+
+clear || true
+cat <<'EOF'
+Zarya OS installer
+
+This live media can install Zarya OS to a disk. The chosen disk is erased.
+The installer uses the image embedded in this media; without one it downloads
+the signed image from the Zarya OS update channel.
+
+Available disks (do not choose the medium you booted from):
+EOF
+lsblk -d -o NAME,SIZE,TYPE,MODEL
+echo
+
+mapfile -t candidates < <(lsblk -dn -b -o NAME,SIZE,TYPE | awk '$3 == "disk" && $2 >= 20000000000 { print "/dev/" $1 }')
+if [ "${#candidates[@]}" -eq 0 ]; then
+    echo "No suitable disk found (need at least 20 GB)." >&2
+    read -r -p "Press Enter to power off..." _
+    systemctl poweroff
+    exit 1
+fi
+
+default_target=''
+if [ "${#candidates[@]}" -eq 1 ]; then
+    default_target="${candidates[0]}"
+    echo "Detected target disk: $default_target"
+fi
+
+read -r -p "Target disk${default_target:+ [$default_target]}: " target
+target="${target:-$default_target}"
+[ -n "$target" ] || { echo "No target disk selected."; sleep 3; exit 1; }
+[[ "$target" == /dev/* ]] || target="/dev/$target"
+[ -b "$target" ] || { echo "Not a block device: $target"; sleep 3; exit 1; }
+[ "$(lsblk -dn -o TYPE "$target")" = "disk" ] || { echo "Target must be a whole disk: $target"; sleep 3; exit 1; }
+echo "Target: $target (all data will be erased)"
+
+read -r -p "Username [zarya]: " username
+username="${username:-zarya}"
+read -r -p "Hostname [zarya-os]: " hostname
+hostname="${hostname:-zarya-os}"
+read -r -s -p "Password: " password
+echo
+read -r -s -p "Repeat password: " password2
+echo
+if [ -z "$password" ] || [ "$password" != "$password2" ]; then
+    echo "Passwords are empty or do not match." >&2
+    sleep 3
+    exit 1
+fi
+
+echo
+echo "Installing Zarya OS to $target. This can take a long time."
+extra_args=()
+if [ -r /root/zarya-root.pub ]; then
+    extra_args+=(--ssh-key /root/zarya-root.pub)
+fi
+if ! printf '%s\n' "$password" | /usr/bin/zarya-installer \
+    --target "$target" --username "$username" --hostname "$hostname" \
+    --password-stdin --yes "${extra_args[@]}"; then
+    echo
+    echo "Installation failed. See messages above." >&2
+    read -r -p "Press Enter to power off..." _
+    systemctl poweroff
+    exit 1
+fi
+
+echo
+echo "Installation complete. Remove the install media, then power on the installed disk."
+read -r -p "Press Enter to power off..." _
+systemctl poweroff
