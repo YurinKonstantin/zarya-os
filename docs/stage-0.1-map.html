@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zarya OS · этап 0.1 — карта процесса</title>
+<style>
+:root{
+  --bg:#f4f8fd; --panel:#ffffff; --ink:#17233a; --muted:#586982; --line:#dbe7f3;
+  --sky:#e5f4ff; --peach:#ffe2cb; --sun:#ffb56b; --accent:#17689f; --accent-dark:#0e4b78;
+  --done:#23785d; --done-bg:#e5f5ee; --partial:#9a5b13; --partial-bg:#fff1db;
+  --open:#a33f54; --open-bg:#fde9ee; --now:#0f66a8; --now-bg:#e4f2ff;
+  --shadow:0 14px 40px rgba(27,68,108,.10); --shadow-sm:0 5px 18px rgba(27,68,108,.07);
+  --radius:20px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,Arial,sans-serif}
+a{color:var(--accent);text-underline-offset:2px}
+a:hover{color:var(--accent-dark)}
+button,input{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #f0a45b;outline-offset:3px}
+.hero{position:relative;overflow:hidden;background:linear-gradient(135deg,#e7f5ff 0%,#fff8f0 54%,#ffe5d0 100%);border-bottom:1px solid rgba(33,87,126,.12)}
+.hero::before{content:"";position:absolute;left:-10%;right:-10%;bottom:-145px;height:260px;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.25),rgba(180,215,240,.35));transform:rotate(-3deg);pointer-events:none}
+.hero::after{content:"";position:absolute;left:-15%;right:30%;bottom:-190px;height:300px;border-radius:50%;background:rgba(255,255,255,.30);transform:rotate(4deg);pointer-events:none}
+.hero__inner{position:relative;z-index:1;max-width:1220px;margin:0 auto;padding:44px 28px 50px;display:flex;justify-content:space-between;gap:34px;align-items:center}
+.hero__copy{max-width:760px}
+.eyebrow{display:inline-flex;align-items:center;gap:9px;font-size:12px;letter-spacing:.10em;text-transform:uppercase;font-weight:700;color:#326386;background:rgba(255,255,255,.58);border:1px solid rgba(52,111,154,.15);padding:7px 12px;border-radius:999px}
+.eyebrow .dot{width:8px;height:8px;border-radius:50%;background:#e48142;box-shadow:0 0 0 5px rgba(228,129,66,.16)}
+h1{font-size:clamp(32px,5vw,58px);line-height:1.03;letter-spacing:-.03em;margin:18px 0 14px;color:#132d47;max-width:780px}
+.lede{font-size:18px;line-height:1.55;max-width:700px;color:#34536e;margin:0 0 20px}
+.hero__meta{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.66);border:1px solid rgba(35,93,135,.13);font-size:12px;color:#315470;white-space:nowrap}
+.pill strong{color:#142f49}
+.hero__sun{position:relative;flex:0 0 190px;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff5d8 0%,#ffd69b 38%,#ffac68 75%,rgba(255,172,104,.12) 77%);box-shadow:0 0 70px rgba(255,163,92,.36);opacity:.92}
+.hero__sun::after{content:"";position:absolute;inset:24px;border-radius:50%;border:1px solid rgba(255,255,255,.65)}
+.topnav{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topnav__inner{max-width:1220px;margin:0 auto;padding:10px 28px;display:flex;gap:6px;overflow-x:auto}
+.topnav a{flex:0 0 auto;text-decoration:none;color:#294761;font-size:13px;font-weight:600;padding:8px 12px;border-radius:10px}
+.topnav a:hover{background:var(--sky);color:var(--accent-dark)}
+main{width:min(1220px,100%);margin:0 auto;padding:26px 28px 70px}
+.section{padding:26px 0 10px;scroll-margin-top:68px}
+.section-head{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;margin-bottom:16px}
+.section-head h2{margin:0;font-size:clamp(23px,2.8vw,32px);letter-spacing:-.02em;color:#132d47}
+.section-head p{margin:5px 0 0;color:var(--muted);max-width:760px}
+.kicker{font-size:12px;letter-spacing:.10em;text-transform:uppercase;color:#67819a;font-weight:700;margin-bottom:6px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-sm)}
+.dashboard{display:grid;grid-template-columns:minmax(280px,1.02fr) 1.9fr;gap:16px}
+.donut-panel{display:flex;align-items:center;gap:22px;padding:23px;min-height:236px}
+.donut{position:relative;width:176px;height:176px;flex:0 0 176px;border-radius:50%;display:grid;place-items:center;transition:background .25s ease}
+.donut::after{content:"";position:absolute;inset:20px;border-radius:50%;background:var(--panel);box-shadow:inset 0 0 0 1px rgba(38,90,129,.05)}
+.donut__center{position:relative;z-index:1;text-align:center;line-height:1.15}
+.donut__center strong{display:block;font-size:31px;letter-spacing:-.04em;color:#14314b}
+.donut__center span{display:block;font-size:11px;color:var(--muted);margin-top:4px}
+.donut__legend{display:flex;flex-direction:column;gap:9px;min-width:120px}
+.legend-btn{display:flex;align-items:center;justify-content:space-between;gap:12px;background:transparent;border:0;padding:5px 3px;color:#294761;text-align:left;font-size:13px;border-radius:8px}
+.legend-btn:hover{background:#f1f7fd}
+.legend-btn .left{display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:0 0 auto}
+.dot.done{background:var(--done)} .dot.partial{background:#dc963a} .dot.open{background:#cf5269}
+.legend-btn b{font-variant-numeric:tabular-nums;color:#17324b}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.kpi{padding:17px 18px;min-height:110px;display:flex;flex-direction:column;justify-content:space-between}
+.kpi__label{font-size:12px;color:var(--muted);font-weight:600}
+.kpi__value{font-size:27px;line-height:1;letter-spacing:-.04em;color:#14304b;font-weight:750}
+.kpi__note{font-size:12px;color:#71839a}
+.kpi.now .kpi__value{color:var(--now)} .kpi.warn .kpi__value{color:#a26218} .kpi.good .kpi__value{color:var(--done)}
+.focus-panel{margin-top:16px;padding:21px 23px;display:flex;justify-content:space-between;gap:22px;align-items:center;background:linear-gradient(110deg,#ffffff 0%,#f0f8ff 64%,#fff4e8 100%);border-color:#cfe4f4}
+.phases-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0}
+.focus-panel h3{margin:0 0 5px;font-size:20px;letter-spacing:-.015em}
+.focus-panel p{margin:0;color:#4c647c;max-width:740px}
+.focus-cta{display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;text-decoration:none;font-weight:700;background:#17689f;color:#fff;border-radius:12px;padding:11px 15px;box-shadow:0 6px 18px rgba(23,104,159,.22)}
+.focus-cta:hover{background:#0e4b78;color:#fff}
+.context-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
+.context{padding:18px 19px}
+.context h3{margin:0 0 8px;font-size:15px;color:#183651}
+.context p{margin:0 0 7px;color:#536b83;font-size:13px}
+.context ul{margin:0;padding-left:17px;color:#536b83;font-size:13px}
+.context li{margin:4px 0}
+.context .tagline{display:inline-block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:#6a839b;margin-bottom:7px}
+.now-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.now-card{padding:22px;border-color:#c5def2;position:relative;overflow:hidden}
+.now-card::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:linear-gradient(90deg,#3c91c7,#f0a45b)}
+.now-card.topline-warm::before{background:linear-gradient(90deg,#d18b35,#d85b72)}
+.now-card__head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}
+.now-card__id{font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--now)}
+.now-card h3{margin:2px 0 0;font-size:20px;line-height:1.25;letter-spacing:-.015em}
+.status-chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 9px;font-size:11px;font-weight:700;white-space:nowrap}
+.status-chip.now{background:var(--now-bg);color:#135b8f}
+.status-chip.warn{background:var(--partial-bg);color:#855015}
+.now-card p{margin:0 0 11px;color:#4e667f;font-size:13.5px}
+.factlist{margin:10px 0 15px;padding:0;list-style:none;display:grid;gap:7px}
+.factlist li{padding-left:16px;position:relative;color:#4c637b;font-size:13px}
+.factlist li::before{content:"";position:absolute;left:0;top:.62em;width:6px;height:6px;border-radius:50%;background:#ee9a59}
+.options-title{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#70849a;font-weight:750;margin:16px 0 8px}
+.options{display:grid;gap:8px}
+.option{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:#f8fbfe;border:1px solid #d8e6f2;border-radius:12px;padding:10px 11px;color:#294761;font-size:13px;transition:background .15s,border-color .15s,transform .15s}
+.option:hover{background:#eef7ff;border-color:#bcd8ee}
+.option[aria-pressed="true"]{background:#e6f3ff;border-color:#4c97c9;box-shadow:0 0 0 2px rgba(76,151,201,.12)}
+.option .key{flex:0 0 24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#dcecf8;color:#245f8b;font-size:12px;font-weight:800}
+.option[aria-pressed="true"] .key{background:#17689f;color:#fff}
+.option small{display:block;color:#6a8096;font-size:12px;margin-top:2px}
+.option-note{margin:9px 0 0;font-size:12px;color:#6a7f95;min-height:1.4em}
+.linkrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.linkrow a{font-size:12px;font-weight:650;text-decoration:none;color:#17689f;background:#edf7ff;border:1px solid #d3e7f6;padding:6px 9px;border-radius:999px}
+.linkrow a:hover{background:#e1f1ff}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid #d3e2ef;background:#fff;color:#45627b;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:650}
+.chip:hover{background:#f1f8fe}
+.chip[aria-pressed="true"]{background:#17689f;border-color:#17689f;color:#fff}
+.chip .count{opacity:.7;font-weight:500}
+.search{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #d3e2ef;border-radius:11px;padding:6px 10px;min-width:210px}
+.search input{border:0;outline:0;background:transparent;min-width:0;width:180px;color:#233e56}
+.search span{font-size:12px;color:#71839a}
+.result-count{font-size:12px;color:#6b8095;white-space:nowrap}
+.criteria-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.crit-card{padding:0;overflow:hidden;transition:box-shadow .18s,border-color .18s}
+.crit-card:hover{box-shadow:var(--shadow);border-color:#c7dcee}
+.crit-toggle{width:100%;display:flex;gap:10px;align-items:center;padding:16px 17px 10px;background:transparent;border:0;text-align:left;color:inherit}
+.crit-id{font-size:11px;font-weight:800;letter-spacing:.06em;color:#4a6d8a;background:#eef5fb;border-radius:7px;padding:4px 6px;white-space:nowrap}
+.crit-title{font-weight:700;color:#18344e;flex:1;font-size:14.5px;line-height:1.35}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;border-radius:999px;padding:4px 8px;white-space:nowrap}
+.badge.done{background:var(--done-bg);color:var(--done)} .badge.partial{background:var(--partial-bg);color:var(--partial)} .badge.open{background:var(--open-bg);color:var(--open)}
+.crit-chev{color:#7b91a7;font-size:18px;line-height:1;transition:transform .15s;flex:0 0 auto}
+.crit-toggle[aria-expanded="true"] .crit-chev{transform:rotate(45deg)}
+.crit-summary{margin:0;padding:0 17px 15px;color:#536a82;font-size:13.2px}
+.crit-details{padding:0 17px 17px;border-top:1px dashed #dbe8f2;margin:0 17px;padding-top:12px}
+.crit-details p{margin:0 0 8px;color:#4c637a;font-size:13px}
+.crit-details strong{color:#294a65}
+.crit-details .next{background:#f4faff;border-left:3px solid #f0a45b;padding:8px 10px;border-radius:0 9px 9px 0;margin-top:10px}
+.crit-details .evidence{color:#708399;font-size:12px;margin:8px 0 0}
+.crit-details .linkrow{margin-top:11px}
+.gates-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.gate-card{padding:14px 15px;display:flex;gap:12px}
+.gate-card.na{background:#f7fafc;color:#718193}
+.gate-id{flex:0 0 auto;font-size:11px;font-weight:800;letter-spacing:.05em;color:#446a88;background:#edf5fb;border-radius:7px;padding:4px 6px;height:max-content}
+.gate-card.na .gate-id{color:#7b8b9b;background:#edf1f5}
+.gate-body{min-width:0;flex:1}
+.gate-title{font-weight:700;color:#203e58;font-size:14px}
+.gate-req{margin:4px 0 0;color:#5d7389;font-size:12.5px}
+.gate-note{margin:7px 0 0;color:#75889c;font-size:12px}
+.gate-state{display:inline-flex;align-items:center;gap:5px;margin-top:7px;font-size:11px;font-weight:700;color:#9a5b13}
+.gate-card.na .gate-state{color:#718193}
+.questions-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.question-card{padding:16px 17px}
+.question-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:7px}
+.question-id{font-size:11px;font-weight:800;letter-spacing:.06em;color:#4a6d8a;background:#eef5fb;border-radius:7px;padding:4px 6px}
+.tag{font-size:11px;border-radius:999px;padding:3px 8px;font-weight:700}
+.tag.stage{background:#eef7ff;color:#216b9b} .tag.later{background:#f3f0fb;color:#66518d} .tag.now{background:#e4f2ff;color:#0f66a8} .tag.done{background:var(--done-bg);color:var(--done)}
+.question-card h3{margin:0 0 6px;font-size:14.5px;line-height:1.35;color:#18344e}
+.question-why{margin:0 0 7px;color:#5a7087;font-size:12.6px}
+.question-when{margin:0;color:#7a8da2;font-size:12px}
+.question-card.current{border-color:#bcd9ef;background:linear-gradient(120deg,#ffffff 70%,#f1f8ff 100%)}
+.closed-panel{margin-top:16px;padding:18px 19px}
+.closed-panel h3{margin:0 0 10px;font-size:16px}
+.closed-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.closed-item{padding:10px 11px;background:#f7fbf9;border:1px solid #d9ebe4;border-radius:11px;font-size:12.5px;color:#4c6b61}
+.closed-item b{color:#23614e}
+.timeline{position:relative;margin-left:8px;padding-left:24px;border-left:2px solid #d4e4f0}
+.tl-item{position:relative;padding:0 0 20px 0}
+.tl-item::before{content:"";position:absolute;left:-33px;top:4px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid #78a6c7;box-shadow:0 0 0 4px #eef6fc}
+.tl-item.now::before{border-color:#e88945;box-shadow:0 0 0 4px #fff1e5}
+.tl-item.next::before{border-color:#b8cbd9;box-shadow:0 0 0 4px #f1f5f8}
+.tl-date{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#66839e;margin-bottom:3px}
+.tl-item.now .tl-date{color:#b76b2c}
+.tl-title{font-weight:750;color:#18344e;margin-bottom:2px}
+.tl-text{margin:0;color:#587088;font-size:13px}
+.footer{padding:24px 28px 42px;background:#eef5fb;border-top:1px solid var(--line);color:#6a8095;font-size:12px}
+.footer__inner{max-width:1164px;margin:0 auto;display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.footer a{color:#487094}
+.footer p{margin:0;max-width:760px}
+.hidden{display:none !important}
+@media (max-width:980px){
+  .dashboard{grid-template-columns:1fr}
+  .now-grid,.context-grid,.phases-grid{grid-template-columns:1fr 1fr}
+  .criteria-grid,.gates-grid,.questions-grid{grid-template-columns:1fr}
+  .closed-list{grid-template-columns:1fr}
+}
+@media (max-width:700px){
+  .hero__inner{padding:32px 18px 34px}
+  .hero__sun{display:none}
+  main{padding:20px 16px 55px}
+  .topnav__inner{padding:8px 16px}
+  .section-head{display:block}
+  .now-grid,.context-grid,.phases-grid{grid-template-columns:1fr}
+  .donut-panel{align-items:flex-start;flex-direction:column}
+  .kpis{grid-template-columns:1fr 1fr}
+  .focus-panel{display:block}
+  .focus-cta{margin-top:14px}
+  .crit-toggle{flex-wrap:wrap}
+  .crit-title{min-width:150px}
+  .toolbar{align-items:flex-start}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto !important;transition:none !important}}
+</style>
+</head>
+<body>
+<header class="hero" id="top">
+  <div class="hero__inner">
+    <div class="hero__copy">
+      <div class="eyebrow"><span class="dot"></span> Zarya OS · этап 0.1</div>
+      <h1>Своя основа<br>и канал обновлений</h1>
+      <p class="lede">Живая карта этапа: что уже подтверждено, что остаётся, какие вопросы мы решаем сейчас и что стоит за следующим решением.</p>
+      <div class="hero__meta">
+        <span class="pill">Срез: <strong>2027-01-01</strong></span>
+        <span class="pill">Текущая сборка: <strong>0.1-dev.38</strong></span>
+        <span class="pill">Статус этапа: <strong>в работе</strong></span>
+        <span class="pill">База: <strong>Fedora Kinoite 45.20270101.0</strong></span>
+      </div>
+    </div>
+    <div class="hero__sun" aria-hidden="true"></div>
+  </div>
+</header>
+
+<nav class="topnav" aria-label="Разделы карты">
+  <div class="topnav__inner">
+    <a href="#overview">Обзор</a>
+    <a href="#now">Решения</a>
+    <a href="#phases">Карта этапа</a>
+    <a href="#criteria">Критерии A-01</a>
+    <a href="#gates">Ворота G-*</a>
+    <a href="#questions">Открытые вопросы</a>
+    <a href="#timeline">Лента</a>
+  </div>
+</nav>
+
+<main>
+<section class="section" id="overview">
+  <div class="section-head">
+    <div>
+      <div class="kicker">Пульс</div>
+      <h2>Где мы сейчас</h2>
+      <p>Этап 0.1 не закрыт. A-01-05, OQ-024, OQ-025 и OQ-026 закрыты 2027-01-01; текущая dev-сборка — 0.1-dev.38 (NTP MSK-IX, D-046).</p>
+    </div>
+  </div>
+  <div class="dashboard">
+    <article class="panel donut-panel" aria-labelledby="donut-title">
+      <div class="donut" id="donut" role="img" aria-label="Прогресс критериев A-01">
+        <div class="donut__center"><strong id="donut-number">5/16</strong><span id="donut-caption">подтверждено</span></div>
+      </div>
+      <div class="donut__legend">
+        <div id="donut-title" style="font-size:12px;color:var(--muted);font-weight:700;margin-bottom:2px">Критерии этапа 0.1</div>
+        <button class="legend-btn" data-status-filter="done" type="button"><span class="left"><span class="dot done"></span>подтверждено</span><b id="count-done">5</b></button>
+        <button class="legend-btn" data-status-filter="partial" type="button"><span class="left"><span class="dot partial"></span>частично</span><b id="count-partial">7</b></button>
+        <button class="legend-btn" data-status-filter="open" type="button"><span class="left"><span class="dot open"></span>открыто</span><b id="count-open">4</b></button>
+      </div>
+    </article>
+    <div class="kpis">
+      <article class="panel kpi good"><span class="kpi__label">A-01 подтверждено</span><span class="kpi__value">5/16</span><span class="kpi__note">A-01-01, 05, 11, 12, 13</span></article>
+      <article class="panel kpi now"><span class="kpi__label">Открытых вопросов</span><span class="kpi__value">13</span><span class="kpi__note">OQ-027 закрыт: цельный ISO загружен</span></article>
+      <article class="panel kpi warn"><span class="kpi__label">Ворот G-*</span><span class="kpi__value">11+1</span><span class="kpi__note">ждут подтверждения · G-04 н/п</span></article>
+      <article class="panel kpi"><span class="kpi__label">Текущая dev-сборка</span><span class="kpi__value" style="font-size:22px">0.1-dev.38</span><span class="kpi__note">полная сборка · подписана</span></article>
+    </div>
+  </div>
+
+  <div class="panel focus-panel">
+    <div>
+      <h3>v38: NTP MSK-IX и цельный ISO</h3>
+      <p><b>D-046</b>: в v38 NTP разрешён только к <b>ntp.msk-ix.ru</b> (IPv4/IPv6). <b>D-047</b>: на сайте добавлена кнопка цельного ISO, которая получает прямой адрес через API Яндекс Диска; ссылка <a href="https://disk.yandex.ru/d/4mlFqooAyTGAWQ">disk.yandex.ru/d/4mlFqooAyTGAWQ</a> ведёт на папку «OS»; пользователь загрузил <b>zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso</b>, API подтвердил размер и SHA-256, кнопка на сайте включена. <b>OQ-027</b> закрыт. Следующий фокус — <b>A-01-04 и A-01-09</b>.</p>
+    </div>
+    <a class="focus-cta" href="#now">Смотреть решения <span aria-hidden="true">↓</span></a>
+  </div>
+
+  <div class="context-grid">
+    <article class="panel context">
+      <span class="tagline">Канал обновлений</span>
+      <h3>Проверено на v38</h3>
+      <ul>
+        <li>Локальный HTTPS-реестр <b>10.10.0.1:5000</b>.</li>
+        <li>Обновления <b>v34 → v35 → v36 → v37 → v38</b> прошли.</li>
+        <li>Трафик bootc — только к нашему реестру.</li>
+        <li>v35 — тестовая дельта; v36 — полная; v37 — без сторонних DNS/NTP/HTTP; v38 — NTP только к MSK-IX.</li>
+      </ul>
+    </article>
+    <article class="panel context">
+      <span class="tagline">Стенд</span>
+      <h3>VirtualBox</h3>
+      <ul>
+        <li><b>zarya-test</b>: выключена; установлена v38, rollback v37; порядок DVD→диск.</li>
+        <li><b>zarya-builder</b>: запущен; реестр отвечает HTTPS 200.</li>
+        <li>Основное хранилище podman здорово (D-045); v38 собран в нём; реестр HTTPS 200.</li>
+      </ul>
+    </article>
+    <article class="panel context">
+      <span class="tagline">Публичный контур</span>
+      <h3>GitHub</h3>
+      <ul>
+        <li>Репозиторий публичный, GitHub Pages опубликованы.</li>
+        <li>Первый alpha-релиз — <b>v0.1.0-alpha.1</b> (ISO c8, v34).</li>
+        <li>Последняя dev-сборка v38 в публичный релиз пока не оформлялась; цельный ISO alpha.1 загружен на Яндекс Диск и проверен, кнопка на сайте включена (OQ-027 закрыт).</li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+<section class="section" id="now">
+  <div class="section-head">
+    <div>
+      <div class="kicker">Решения</div>
+      <h2>Решения приняты</h2>
+      <p>OQ-025, OQ-026 и OQ-027 закрыты; в v38 NTP уточнён D-046, цельный ISO загружен на Яндекс Диск и проверен (D-047). Сайт получает прямой href через API и включает кнопку. Следующий фокус — A-01-04 и A-01-09.</p>
+    </div>
+  </div>
+  <div class="now-grid" id="now-grid"></div>
+</section>
+
+<section class="section" id="phases">
+  <div class="section-head">
+    <div>
+      <div class="kicker">Маршрут</div>
+      <h2>Карта этапа</h2>
+      <p>Шесть направлений этапа 0.1. Нажми на направление — ниже отфильтруются его критерии A-01.</p>
+    </div>
+  </div>
+  <div class="context-grid phases-grid" id="phases-grid"></div>
+</section>
+
+<section class="section" id="criteria">
+  <div class="section-head">
+    <div>
+      <div class="kicker">Приёмка</div>
+      <h2>Критерии A-01</h2>
+      <p>16 критериев этапа. Фильтруй по направлению и статусу; карточку можно раскрыть.</p>
+    </div>
+  </div>
+  <div class="toolbar">
+    <div class="chips" id="group-filters" aria-label="Фильтр по направлению"></div>
+    <div class="chips" id="status-filters" aria-label="Фильтр по статусу"></div>
+    <label class="search"><span aria-hidden="true">⌕</span><input id="criteria-search" type="search" placeholder="Найти критерий…" aria-label="Поиск по критериям"></label>
+    <span class="result-count" id="criteria-count"></span>
+  </div>
+  <div class="criteria-grid" id="criteria-grid"></div>
+</section>
+
+<section class="section" id="gates">
+  <div class="section-head">
+    <div>
+      <div class="kicker">Общие ворота</div>
+      <h2>G-01 … G-12</h2>
+      <p>Обязательны для публичного релиза. По handoff все ворота, кроме неприменимого G-04, ещё требуют подтверждения.</p>
+    </div>
+  </div>
+  <div class="gates-grid" id="gates-grid"></div>
+</section>
+
+<section class="section" id="questions">
+  <div class="section-head">
+    <div>
+      <div class="kicker">Открытые вопросы</div>
+      <h2>Что ещё не решено</h2>
+      <p>15 открытых OQ. Сейчас — OQ-025 и OQ-026; остальные сгруппированы по горизонту.</p>
+    </div>
+  </div>
+  <div class="toolbar">
+    <div class="chips" id="oq-filters" aria-label="Фильтр вопросов"></div>
+    <span class="result-count" id="oq-count"></span>
+  </div>
+  <div class="questions-grid" id="questions-grid"></div>
+  <div class="panel closed-panel">
+    <h3>Закрыто недавно</h3>
+    <div class="closed-list" id="closed-list"></div>
+  </div>
+</section>
+
+<section class="section" id="timeline">
+  <div class="section-head">
+    <div>
+      <div class="kicker">Хронология</div>
+      <h2>Как мы сюда пришли</h2>
+      <p>Главные контрольные точки этапа 0.1 и ближайшие шаги.</p>
+    </div>
+  </div>
+  <div class="timeline" id="timeline-list"></div>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="footer__inner">
+    <p>Источники: <a href="acceptance-checklist.md">чек-лист</a>, <a href="handoff-0.1-continuation.md">handoff 0.1</a>, <a href="open-questions.md">открытые вопросы</a>, <a href="decisions.md">решения</a>, <a href="stage-0.1-log.md">журнал</a>. Доказательства: <a href="assets/stage-0.1-v36-full-build.txt">v36</a>, <a href="assets/stage-0.1-v35-update-network.txt">v35 / pcap</a>, <a href="assets/stage-0.1-v37-no-external.txt">v37 / без внешних</a>, <a href="assets/stage-0.1-v38-ntp-and-update.txt">v38 / NTP</a>, <a href="assets/stage-0.1-v38-yandex-site.txt">Яндекс Диск / сайт</a>.</p>
+    <p>Это навигационная карта, а не отчёт о приёмке. Этап 0.1 не готов без всех A-01-* и G-*.</p>
+  </div>
+</footer>
+
+<script>
+const GROUPS = {
+  foundation: {label:"Основа и установка", short:"Основа", icon:"01"},
+  channel: {label:"Канал обновлений", short:"Канал", icon:"02"},
+  rollback: {label:"Откат и восстановление", short:"Откат", icon:"03"},
+  identity: {label:"Идентичность и тема", short:"Идентичность", icon:"04"},
+  kernel: {label:"Ядро и Secure Boot", short:"Ядро", icon:"05"},
+  github: {label:"GitHub и клиент", short:"GitHub", icon:"06"}
+};
+const STATUS = {
+  done: {label:"подтверждено", cls:"done"},
+  partial: {label:"частично", cls:"partial"},
+  open: {label:"открыто", cls:"open"}
+};
+
+const CRITERIA = [
+  {id:"A-01-01", title:"База и идентичность", status:"done", group:"foundation",
+   summary:"Образ на базе Fedora Linux 45 Kinoite, видимая идентичность Zarya OS, лицензии и upstream сохранены. Собственный Plymouth, «О системе» и правовая информация проверены.",
+   remains:"—", next:"Критерий закрыт 2026-12-27; в v34/v36 подтверждены тема, «О системе» и правовая информация.",
+   links:[["журнал","stage-0.1-log.md"],["upstream","upstream.md"]]},
+  {id:"A-01-02", title:"Установщик", status:"partial", group:"foundation",
+   summary:"Виртуальная UEFI-установка подтверждена, включая офлайн-режим и установку рядом с v33. Anaconda WebUI и слой boot-integrate.sh добавляют прежние системы в меню.",
+   remains:"Повтор на HP-ноутбуке с исправленным выбором EFI/Fedora; пункт Windows в GRUB, отдельный /boot, не-BLS Linux, Wi-Fi в Anaconda WebUI; реальный носитель/USB.",
+   next:"Повторить установку c8 на HP и закрыть загрузочные сценарии; см. installer-anaconda.md и OQ-019.",
+   links:[["installer-anaconda.md","installer-anaconda.md"],["OQ-019","open-questions.md"]]},
+  {id:"A-01-03", title:"Свой канал обновлений", status:"partial", group:"channel",
+   summary:"Dev-канал работает: локальный HTTPS-реестр 10.10.0.1:5000, подпись cosign, штатный bootc update; обновления v34 → v35 → v36 → v37 → v38 подтверждены; в v38 NTP только к MSK-IX.",
+   remains:"Production-домен/инфраструктура и защищённое хранение ключей; естественный часовой интервал bootc-fetch-apply-updates.timer не выжидался.",
+   next:"Перейти на production-контур (OQ-018/D-037) и проверить реальный таймер; см. GitHub-1+.",
+   links:[["release-policy.md","release-policy.md"],["handoff","handoff-0.1-continuation.md"]]},
+  {id:"A-01-04", title:"Откат системы", status:"partial", group:"rollback",
+   summary:"Ручной bootc rollback подтверждён: v19 → v18 → v19, в v38 — v38 → v37 → v38; маркеры и данные в /var/home сохранены; rollback-кандидат — v37.",
+   remains:"Искусственно вызванная неудачная загрузка и автоматический откат не воспроизводились. В образе нет greenboot; нужен отдельный механизм или решение.",
+   next:"Спроектировать и проверить автоматический откат после неудачной загрузки/health-проверки; проверить /var/home.",
+   links:[["recovery.md","recovery.md"],["v36","assets/stage-0.1-v36-full-build.txt"],["v38","assets/stage-0.1-v38-ntp-and-update.txt"]]},
+  {id:"A-01-05", title:"Независимость обновлений", status:"done", group:"channel",
+   summary:"Перехват NIC: трафик bootc только к 10.10.0.1:5000; обновления v34 → v35 → v36 → v37 → v38 подтверждены; магазина на этапе 0.1 нет.",
+   remains:"— (в пределах формулировки «обновления, метаданные, магазин»).",
+   next:"Сторонние DNS/HTTP отключены (D-044); NTP разрешён только к MSK-IX по IP (D-046, v38); цельный ISO — внешнее зеркало (D-047). G-06 ждёт итоговой приёмки.",
+   links:[["v35 / pcap","assets/stage-0.1-v35-update-network.txt"],["v36","assets/stage-0.1-v36-full-build.txt"],["v37 / без внешних","assets/stage-0.1-v37-no-external.txt"],["v38 / NTP","assets/stage-0.1-v38-ntp-and-update.txt"]]},
+  {id:"A-01-06", title:"Собственная сборка ядра", status:"open", group:"kernel",
+   summary:"Загружается upstream-ядро 7.3.11-300.fc45; собственной сборки и подписи ядра пока нет.",
+   remains:"Собрать и подписать upstream-LTS-ядро и модули, добавить вариант загрузки, проверить на эталонном ПК.",
+   next:"См. kernel.md; выбрать LTS-ветку (OQ-015), собрать модули/initramfs, проверить подпись.",
+   links:[["kernel.md","kernel.md"],["upstream.md","upstream.md"]]},
+  {id:"A-01-07", title:"Secure Boot", status:"open", group:"kernel",
+   summary:"Secure Boot с собственными ключами не настроен и не проверен.",
+   remains:"Нужен эталонный ПК/OVMF с Secure Boot; регистрация своих ключей, загрузка, восстановление.",
+   next:"См. security-and-licensing.md; после собственного ядра и подписи.",
+   links:[["security-and-licensing.md","security-and-licensing.md"]]},
+  {id:"A-01-08", title:"Ключи и восстановление", status:"partial", group:"kernel",
+   summary:"Dev-резервная копия cosign/CA/TLS зашифрована AES-256, восстановление и SHA-256 проверены; приватных ключей в репозитории и docs нет.",
+   remains:"Production-хранение: вторая копия .enc вне ПК, независимо охраняемый пароль/восстановление, HSM/токен; ключи Secure Boot/ядра ещё не созданы.",
+   next:"Решение OQ-008, вторая офлайн-копия и независимая процедура восстановления.",
+   links:[["key-management.md","key-management.md"],["OQ-008","open-questions.md"]]},
+  {id:"A-01-09", title:"Восстановление системы", status:"partial", group:"rollback",
+   summary:"Описан и частично проверен путь: ручной rollback (в т.ч. v38 → v37 → v38), переустановка с ISO, восстановление ключей; данные в /var/home при штатном обновлении и откате сохраняются.",
+   remains:"Автоматический откат, отдельная среда восстановления и сохранение данных при переустановке (сейчас /var/home заменяется) не проверены и не сделаны.",
+   next:"Проверить сценарий повреждённой загрузки, описать среду восстановления; см. recovery.md.",
+   links:[["recovery.md","recovery.md"]]},
+  {id:"A-01-10", title:"Честные обозначения и правовая информация", status:"partial", group:"identity",
+   summary:"«О системе» и отдельное окно «Правовая информация» показывают Zarya-названия и upstream; Plymouth, вход и обои несут ZARYA DESKTOP.",
+   remains:"HP-ноутбук всё ещё на v33; браузер Firefox 162.0.2, не ESR.",
+   next:"Обновить и проверить ноутбук; решить переход на Firefox ESR и обновить текст/сборку.",
+   links:[["naming-policy.md","naming-policy.md"],["upstream.md","upstream.md"]]},
+  {id:"A-01-11", title:"GitHub-репозиторий", status:"done", group:"github",
+   summary:"Публичный репозиторий YurinKonstantin/zarya-os; main/develop, защита от force-push, Validate repository проходит; старый ZaryaOS не изменён.",
+   remains:"—", next:"Критерий подтверждён 2026-12-31.",
+   links:[["github-infrastructure.md","github-infrastructure.md"]]},
+  {id:"A-01-12", title:"GitHub Releases и каналы", status:"done", group:"github",
+   summary:"Первый публичный alpha v0.1.0-alpha.1: ISO c8 тремя частями, SHA256SUMS, manifest и подпись; части собраны, SHA-256 проверен. В v38 добавлена поддержка цельного ISO вне GitHub (D-047, whole_iso.mirrors, mirror/verify-whole); файл zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso загружен на Яндекс Диск (4 641 431 552 байта, SHA-256 совпал), сайт получает прямой href через API и включает кнопку; OQ-027 закрыт.",
+   remains:"— (alpha-канал подтверждён; stable-выпуск — по готовности).",
+   next:"Выпускать stable по готовности продукта.",
+   links:[["заметки v0.1.0-alpha.1","releases/v0.1.0-alpha.1.md"]]},
+  {id:"A-01-13", title:"Сайт на GitHub Pages", status:"done", group:"github",
+   summary:"GitHub Pages из site/ включён, сайт HTTPS 200, брендинг и ссылки; workflow успешен.",
+   remains:"—", next:"Поддерживать актуальность сайта.",
+   links:[["github-infrastructure.md","github-infrastructure.md"]]},
+  {id:"A-01-14", title:"Обновление из GitHub", status:"open", group:"github",
+   summary:"Установленный образ всё ещё использует локальный dev-реестр и bootc-fetch-apply-updates.timer; клиент Zarya Update не реализован.",
+   remains:"Проверка GitHub Releases и канала, режимы notify/download/install/off, проверка подписи/дайджеста независимо от GitHub, OCI-образ из GHCR.",
+   next:"Реализовать Zarya Update и GHCR-публикацию; см. release-policy.md и github-infrastructure.md.",
+   links:[["release-policy.md","release-policy.md"],["github-infrastructure.md","github-infrastructure.md"]]},
+  {id:"A-01-15", title:"Отчёты об ошибках в GitHub Issues", status:"open", group:"github",
+   summary:"Шаблоны Issues добавлены; приложение Zarya Reports для сбора и отправки отчётов не реализовано.",
+   remains:"Локальный сбор сведений и журналов, редактирование секретов, предпросмотр, явная отправка, метки канала/компонента; OAuth — OQ-022.",
+   next:"Спроектировать и реализовать Zarya Reports после решения OQ-022.",
+   links:[["OQ-022","open-questions.md"],["github-infrastructure.md","github-infrastructure.md"]]},
+  {id:"A-01-16", title:"Светлая тема входа и загрузки", status:"partial", group:"identity",
+   summary:"Светлые Plymouth, Zarya Login, KSplash, обои и панель подтверждены на v34 (VirtualBox/UEFI, 1280×800); обновление v35 → v36 прошло.",
+   remains:"HP-ноутбук, 1920×1080 и масштабирование, измеренный контраст; отдельная визуальная проверка темы на v36 не фиксировалась.",
+   next:"Проверить тему на реальном ноутбуке и 1920×1080, измерить контраст; см. light-theme.md.",
+   links:[["light-theme.md","light-theme.md"],["v36","assets/stage-0.1-v36-full-build.txt"]]}
+];
+
+const GATES = [
+  {id:"G-01", title:"Происхождение сборки", req:"Образ и приложения собраны из нашего зеркала исходников; зафиксированы версии исходников и номер сборки.", note:"v36 собран из Fedora Kinoite 45.20270101.0 (D-043); нужна финальная фиксация зеркала и версий.", state:"open"},
+  {id:"G-02", title:"Подпись и целостность", req:"Образы, ядро, модули и приложения подписаны нашими ключами; подменённый артефакт отклоняется.", note:"OCI-образы подписаны cosign; своя подпись ядра и модулей ещё не сделана.", state:"open"},
+  {id:"G-03", title:"Чистая установка", req:"На эталонной ВМ и физическом ПК система ставится с нашего носителя по штатному сценарию и доходит до рабочего стола.", note:"Виртуальная UEFI-установка подтверждена (v33/c8); физический ПК — частично, см. A-01-02.", state:"open"},
+  {id:"G-04", title:"Обновление с предыдущего этапа", req:"Предыдущая публичная версия обновляется до новой через штатный механизм; данные и настройки сохраняются.", note:"Для этапа 0.1 пункт неприменим.", state:"na"},
+  {id:"G-05", title:"Откат", req:"После неуспешной загрузки или проверки система возвращается к предыдущему рабочему развёртыванию; пользовательские файлы остаются на месте.", note:"Ручной rollback подтверждён, включая v38 → v37 → v38; автоматический откат после неудачной загрузки — нет (A-01-04).", state:"open"},
+  {id:"G-06", title:"Отсутствие чужих каналов", req:"Нет репозиториев, магазинов и сервисов обновлений Fedora, Flathub, Mozilla и других чужих поставщиков; исключения перечислены и обоснованы.", note:"Трафик bootc — только к нашему реестру; сторонние DNS/HTTP отключены (D-044), NTP разрешён только к MSK-IX по IP (D-046, v38); цельный ISO — внешнее зеркало (D-047). G-06 ждёт итоговой приёмки.", state:"open"},
+  {id:"G-07", title:"Оборудование эталона", req:"На физическом ПК проходят загрузка, экран, Ethernet, звук, клавиатура и мышь, сон и пробуждение.", note:"HP-ноутбук проверялся частично; полный набор проверок оборудования открыт.", state:"open"},
+  {id:"G-08", title:"Базовая стабильность", req:"Повторный запуск, перезагрузка и штатные действия не приводят к зависанию или потере данных.", note:"Обновления v34 → v35 → v36 и перезагрузки в ВМ прошли; автоматический откат и длительная стабильность — нет.", state:"open"},
+  {id:"G-09", title:"Честность обозначений", req:"В системе и документации видно, что является собственным компонентом, что upstream-сборкой, а что форком или сторонним приложением.", note:"Zarya-названия и правовая информация подтверждены на v34/v36; ноутбук ещё на v33.", state:"open"},
+  {id:"G-10", title:"Документация и решения", req:"Дорожная карта, реестр решений и затронутые документы обновлены; результат приёмки сохранён.", note:"Документы обновляются; финальный отчёт о приёмке не заполнен.", state:"open"},
+  {id:"G-11", title:"Секреты", req:"В репозитории, документации и журналах нет приватных ключей, паролей и токенов; ключи подписи хранятся в защищённом месте.", note:"check-docs: 0 секретов; production-хранение ключей — A-01-08.", state:"open"},
+  {id:"G-12", title:"Блокирующие дефекты", req:"Открытых P0 нет; все оставшиеся P1 явно перечислены с обходным путём и планом.", note:"Нужен итоговый аудит дефектов; известные ограничения перечислены в handoff и OQ.", state:"open"}
+];
+
+const QUESTIONS = [
+  {id:"OQ-006", bucket:"stage", question:"Срок поддержки проекта и частота выпусков; каналы stable/alpha уже введены.", why:"Нужно для честных обещаний и объёма сопровождения; многоканальность не должна стать самоцелью.", when:"Этап 0.1 / до публичных обещаний"},
+  {id:"OQ-007", bucket:"stage", question:"Как создаются снимки и резервные копии пользовательских настроек перед крупными обновлениями?", why:"Нужно для обратимых миграций и сохранности данных.", when:"Этап 0.1"},
+  {id:"OQ-008", bucket:"stage", question:"Где и как хранятся ключи подписи, как регистрируется ключ Secure Boot и как проходит восстановление?", why:"Потеря ключей блокирует выпуск обновлений и загрузку на защищённом устройстве.", when:"Этап 0.1"},
+  {id:"OQ-013", bucket:"stage", question:"Какие установочные носители нужны: ISO, образ для виртуальной машины, USB, установка без сети?", why:"Определяет требования к установщику и инфраструктуре загрузки.", when:"Этап 0.1"},
+  {id:"OQ-019", bucket:"stage", question:"Каким сценарием Anaconda WebUI устанавливать Zarya OS рядом с существующей ОС (уменьшение раздела, свободное место, отдельный диск, откат загрузчика)?", why:"От этого зависит установка без стирания существующей ОС и данных; текстовый bootc install to-disk --wipe для этого непригоден.", when:"Этап 0.1 — до повторной проверки A-01-02 на физическом ПК"},
+  {id:"OQ-005", bucket:"later", question:"Каков окончательный перечень приложений по умолчанию и какие из них пишем сами, а какие форкаем?", why:"Определяет объём этапа 0.2 и состав первого рабочего стола.", when:"До планирования 0.2"},
+  {id:"OQ-010", bucket:"later", question:"Какие собственные онлайн-сервисы, аккаунты и синхронизация входят в 1.0, а какие — позже?", why:"Может расширить проект на серверную часть и изменить требования к приватности.", when:"Этап 0.2"},
+  {id:"OQ-011", bucket:"later", question:"Входит ли совместимость с Windows-приложениями (Wine/Proton) в отдельный трек и в какой горизонт?", why:"Влияет на ожидания пользователей и объём поддержки, но не является частью базовой ОС.", when:"До фиксации состава 1.0"},
+  {id:"OQ-012", bucket:"later", question:"Какова конкретная политика телеметрии, диагностики и отчётов о сбоях?", why:"Нужна для честных обещаний приватности и работы системы без обязательного сбора данных.", when:"До 1.0"},
+  {id:"OQ-014", bucket:"later", question:"Магазин в 1.0 — только наш проверенный набор или уже сторонние приложения? Нужны ли платежи и лицензии?", why:"Влияет на правила магазина, юридические обязательства и объём этапа 0.2.", when:"Этап 0.2"},
+  {id:"OQ-015", bucket:"later", question:"Какие внешние LTS-ветки ядра и патч-наборы допустимы для первого форка?", why:"Нужно для совместимости с базой, оборудованием и внешними модулями.", when:"До этапа 0.6"},
+  {id:"OQ-016", bucket:"later", question:"Какое окончательное публичное имя выбрать и свободны ли товарный знак, домены и имена пакетов?", why:"Предварительная проверка выявила проекты с похожим именем; публичная уникальность Zarya OS не заявляется.", when:"Перед публичным распространением; не блокирует 0.1"},
+  {id:"OQ-022", bucket:"later", question:"Какое GitHub OAuth-приложение использовать для Zarya Reports, как хранить токен пользователя и нужен ли промежуточный сервис для отправки отчётов без GitHub-аккаунта?", why:"Для внешних тестировщиков и приватного репозитория нужен безопасный способ отправки; секрет приложения и токены не должны попадать в образ.", when:"До GitHub-3 (отправка отчётов из ОС)"}
+];
+
+const CLOSED = [
+  {id:"OQ-027", title:"Цельный ISO на Яндекс Диске", result:"Закрыт D-047: файл zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso загружен (4 641 431 552 байта, SHA-256 e2694688…485f2 совпал); API отдаёт прямой href, сайт показывает «Готово к скачиванию» и включает кнопку."},
+  {id:"OQ-025", title:"Фоновые сторонние обращения", result:"Закрыт D-044 (вариант D): в v37 отключены connectivity-check, systemd-resolved/timesyncd и сторонний NTP; pcap v37 — 0 внешних пакетов. В v38 NTP-исключение уточнено D-046: только MSK-IX по IP."},
+  {id:"OQ-026", title:"Основное хранилище podman", result:"Закрыт D-045 (вариант B): хранилище пересоздано, реестр/ключи/installer-env восстановлены, v37 собран в основном хранилище."},
+  {id:"OQ-024", title:"Восстановление полной сборки после исчезновения digest базы", result:"Закрыт D-043: база обновлена на Fedora Kinoite 45.20270101.0, v36 собран и проверен обновлением v35 → v36."},
+  {id:"OQ-023", title:"Палитра и объём светлой темы «Светлое утро»", result:"Закрыт D-040: направление и палитра утверждены; тема реализована и проверена на v34."},
+  {id:"OQ-021", title:"Пользовательские Zarya-названия", result:"Закрыт D-039: названия утверждены; upstream сохраняется в правовой информации и технических документах."},
+  {id:"OQ-020", title:"Публичность репозитория и GitHub Pages", result:"Закрыт D-042: репозиторий публичный, Pages включён, сайт опубликован."},
+  {id:"OQ-018", title:"Production-площадка OCI, метаданных и загрузок", result:"Закрыт D-037: GitHub — GHCR, Releases, Pages и Issues."}
+];
+
+const TIMELINE = [
+  {date:"2026-12-25", title:"Старт этапа 0.1", text:"Зафиксированы рамки, стенд VirtualBox, решения D-019…D-024.", state:"done"},
+  {date:"2026-12-27", title:"v29 · A-01-01 закрыт", text:"Собственный Plymouth splash на установленной системе и live ISO; kargs rhgb quiet.", state:"done"},
+  {date:"2027-01-01", title:"v34 · светлая тема, About, ISO c8 и alpha-релиз", text:"Светлые Plymouth, Zarya Login, KSplash, обои; отдельное окно правовой информации; публичный alpha v0.1.0-alpha.1.", state:"done"},
+  {date:"2027-01-01", title:"v35 · A-01-05 закрыт, дефект подписи исправлен", text:"Тестовая OCI-дельта; pcap-фиксация обновления; legacy-подпись cosign 2.6.6 восстановлена.", state:"done"},
+  {date:"2027-01-01", title:"v36 · полная сборка, OQ-024 закрыт", text:"Новая база Fedora Kinoite 45.20270101.0; D-043; обновление v35 → v36 на VirtualBox/UEFI.", state:"done"},
+  {date:"2027-01-01", title:"v37 · OQ-025 и OQ-026 закрыты", text:"D-044: внешние DNS/NTP/HTTP отключены; D-045: основное хранилище podman пересоздано; v37 собран и проверен.", state:"done"},
+  {date:"2027-01-01", title:"v38 · NTP MSK-IX и цельный ISO", text:"D-046: chrony только к 194.190.168.1 и 2001:6d0:ffd4::1; pcap v38 — 25 NTP-пакетов, 0 DNS/HTTP. D-047: Яндекс Диск как внешнее зеркало, whole_iso.mirrors, mirror/verify-whole; OQ-027 открыт.", state:"done"},
+  {date:"2027-01-01", title:"OQ-027 закрыт · ISO на Яндекс Диске", text:"Пользователь загрузил zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso; API подтвердил 4 641 431 552 байта и SHA-256 e2694688…485f2. Прямая ссылка отдаёт файл, сайт показывает «Готово к скачиванию» и включает кнопку.", state:"done"},
+  {date:"следующий фокус", title:"A-01-04 и A-01-09", text:"Автоматический откат после неудачной загрузки, отдельная среда восстановления, сохранение данных при переустановке.", state:"now"},
+  {date:"дальше", title:"A-01-03, A-01-06, A-01-07, A-01-08", text:"Production-канал и ключи, собственное LTS-ядро, Secure Boot, production-хранение ключей.", state:"next"},
+  {date:"дальше", title:"A-01-14, A-01-15, A-01-02, A-01-16", text:"Zarya Update и GHCR, Zarya Reports, физический ПК и загрузочные сценарии, тема на 1920×1080 и контраст.", state:"next"},
+  {date:"финиш", title:"G-01 … G-12", text:"Итоговая приёмка всех ворот; без неё этап 0.1 не закрывается.", state:"next"}
+];
+
+const NOW_DETAILS = {
+  "OQ-025": {
+    title:"Что делать с фоновыми сторонними обращениями",
+    facts:[
+      "Трафик bootc-обновления: только TCP к 10.10.0.1:5000 (наш реестр).",
+      "Фоном: DNS к 8.8.8.8, NTP UDP/123 к публичным серверам пула 2.fedora.pool.ntp.org, периодический HTTP-check на fedoraproject.org:80.",
+      "В v36: /usr/lib/NetworkManager/conf.d/20-connectivity-fedora.conf — enabled=true, uri=http://fedoraproject.org/static/hotspot.txt; /etc/chrony.conf — pool 2.fedora.pool.ntp.org iburst.",
+      "Pcap: intnet — только наш реестр; NAT — SSH-управление и эти фоновые потоки."
+    ],
+    options:[
+      {key:"A", text:"Отключить только connectivity-check; DNS и NTP оставить как инфраструктурные исключения G-06.", hint:"Минимальное вмешательство; исключения нужно явно записать и обосновать."},
+      {key:"B", text:"Отключить connectivity-check и перевести NTP на нейтральный/свой сервер; DNS оставить.", hint:"Потребуется выбрать NTP-сервер и проверить его доступность."},
+      {key:"C", text:"Оставить всё как есть и оформить текущие обращения как исключения G-06.", hint:"Быстро, но сторонние запросы остаются; нужно обоснование."},
+      {key:"D", text:"Убрать все сторонние фоновые обращения; нужен свой DNS/NTP или отключение синхронизации времени.", hint:"Максимальная независимость; больше инфраструктуры и рисков."}
+    ],
+    note:"Решение не принято. Отмеченный вариант — черновик для обсуждения."
+  },
+  "OQ-026": {
+    title:"Как жить с повреждённым хранилищем podman",
+    facts:[
+      "Основное rootful-хранилище podman: missing parent layer; pull и сборка зависают.",
+      "Полная v36 собрана в отдельном storage-root /var/lib/zarya-build-storage (7.9 ГБ). Существующие образы, реестр и ключи не удалялись.",
+      "На builder свободно около 13 ГБ; отдельный root оставлен для следующих сборок.",
+      "Штатный podman build без --root/--runroot сейчас не работает."
+    ],
+    options:[
+      {key:"A", text:"Продолжать использовать отдельный storage-root; закрепить --root и --runroot в скрипте сборки.", hint:"Не требует удаления и пересоздания; основной путь podman остаётся сломанным."},
+      {key:"B", text:"Согласованно пересоздать основное хранилище podman; реестр и ключи сохранить, локальные образы восстановить.", hint:"Чище для штатных сборок; нужна отдельная операция и проверка, без потери данных."},
+      {key:"C", text:"Отложить решение до следующей срочной сборки, продолжить на отдельном root.", hint:"Не блокирует работу, но технический долг сохраняется."}
+    ],
+    note:"Решение не принято. Отмеченный вариант — черновик для обсуждения."
+  }
+};
+
+const RESOLVED_NOW = [
+  {id:"OQ-025", title:"Сторонние фоновые обращения отключены", decision:"D-044 · вариант D",
+   result:"Убраны внешние DNS, HTTP connectivity-check и сторонний NTP. Pcap v37 — 0 внешних пакетов; в v38 NTP разрешён только к MSK-IX (D-046).",
+   facts:[
+      "Трафик bootc-обновления — только к 10.10.0.1:5000; pcap v37 — 0 внешних пакетов на обоих NIC.",
+      "systemd-resolved/timesyncd замаскированы; connectivity-check выключен; chrony без pool/server/sourcedir.",
+      "Внешние имена не резолвятся; для production нужен свой DNS/NTP. В v38 NTP-исключение уточнено D-046: только 194.190.168.1 и 2001:6d0:ffd4::1; IPv4-синхронизация подтверждена, IPv6 в NAT-стенде без ответа."
+   ],
+   links:[["доказательство","assets/stage-0.1-v37-no-external.txt"],["v38 / NTP","assets/stage-0.1-v38-ntp-and-update.txt"],["журнал","stage-0.1-log.md"]]},
+  {id:"OQ-026", title:"Основное хранилище podman пересоздано", decision:"D-045 · вариант B",
+   result:"Реестр, ключи и installer-env сохранены; v37 собран в основном хранилище; HTTPS 200.",
+   facts:[
+      "Реестр, TLS-конфиг и ключи лежат вне /var/lib/containers и сохранены.",
+      "Installer-env c8 сохранён и загружен обратно; локальные v34 и fedora-bootc:45 удалены reset (v34 есть в реестре, bootc — в quay.io).",
+      "Временный storage-root удалён; v37 собран в основном хранилище; HTTPS 200, теги целы."
+   ],
+   links:[["доказательство","assets/stage-0.1-v37-main-storage.txt"],["журнал","stage-0.1-log.md"]]},
+  {id:"OQ-027", title:"Цельный ISO на Яндекс Диске", decision:"D-047",
+   result:"Файл zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso загружен и проверен; сайт получает прямой href через API Яндекс Диска и включает кнопку.",
+   facts:[
+      "API Яндекс Диска: папка «OS» содержит один файл, 4 641 431 552 байта, SHA-256 e2694688…485f2 — совпал с alpha.1 и локальным ISO.",
+      "resources/download отдаёт href; HEAD → 302, range 0–65535 → 206 с Content-Range на 4 641 431 552 байта; первые 65 536 байт совпали с локальным ISO.",
+      "Сайт на реальной папке: статус «Готово к скачиванию», кнопки включены; mock-API подтвердил переход по href. GitHub-части остаются резервом."
+   ],
+   links:[["доказательство","assets/stage-0.1-v38-yandex-site.txt"],["журнал","stage-0.1-log.md"]]}
+];
+
+const state = {group:"all", status:"all", query:"", oq:"all"};
+const choices = {};
+
+function escapeHtml(s){return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
+function statusBadge(status){const s=STATUS[status]; return '<span class="badge '+s.cls+'">'+s.label+'</span>';}
+function groupLabel(g){return GROUPS[g] ? GROUPS[g].label : "Другое";}
+function countBy(list, fn){return list.filter(fn).length;}
+
+function renderOverview(){
+  const counts = {done:0,partial:0,open:0};
+  CRITERIA.forEach(c=>counts[c.status]++);
+  const total = CRITERIA.length;
+  const done = counts.done, partial = counts.partial, open = counts.open;
+  const a = done/total*360, b = a + partial/total*360;
+  document.getElementById("donut").style.background =
+    "conic-gradient(var(--done) 0deg "+a+"deg, #dc963a "+a+"deg "+b+"deg, #cf5269 "+b+"deg 360deg)";
+  document.getElementById("donut-number").textContent = done + "/" + total;
+  document.getElementById("donut-caption").textContent = "подтверждено";
+  document.getElementById("count-done").textContent = done;
+  document.getElementById("count-partial").textContent = partial;
+  document.getElementById("count-open").textContent = open;
+}
+
+function renderPhases(){
+  const el = document.getElementById("phases-grid");
+  el.innerHTML = Object.entries(GROUPS).map(([key,g])=>{
+    const items = CRITERIA.filter(c=>c.group===key);
+    const done = items.filter(c=>c.status==="done").length;
+    const partial = items.filter(c=>c.status==="partial").length;
+    const open = items.filter(c=>c.status==="open").length;
+    const stateText = open && !done && !partial ? "впереди" : partial || (done && (partial||open)) ? "в работе" : done===items.length ? "подтверждено" : "впереди";
+    const cls = open && !done && !partial ? "open" : partial || (done && (partial||open)) ? "partial" : done===items.length ? "done" : "open";
+    return '<button class="panel context phase-card" type="button" data-phase-group="'+key+'" style="text-align:left;cursor:pointer;border:1px solid var(--line)">'+
+      '<span class="tagline">'+escapeHtml(g.icon)+' · '+escapeHtml(stateText)+'</span>'+
+      '<h3 style="margin-bottom:5px">'+escapeHtml(g.label)+'</h3>'+
+      '<p style="margin:0 0 9px;color:#60768c;font-size:12.5px">'+done+' подтверждено · '+partial+' частично · '+open+' открыто</p>'+
+      '<span class="badge '+cls+'">'+items.map(c=>c.id.replace("A-01-","")).join(", ")+'</span>'+
+      '</button>';
+  }).join("");
+}
+
+function renderNow(){
+  const el = document.getElementById("now-grid");
+  el.innerHTML = RESOLVED_NOW.map((q,idx)=>{
+    const facts = q.facts.map(f=>'<li>'+escapeHtml(f)+'</li>').join("");
+    const links = q.links.map(([label,href])=>'<a data-link="'+escapeHtml(href)+'">'+escapeHtml(label)+'</a>').join("");
+    return '<article class="panel now-card '+(idx===1?"topline-warm":"")+'">'+
+      '<div class="now-card__head"><div><div class="now-card__id">'+q.id+'</div><h3>'+escapeHtml(q.title)+'</h3></div><span class="status-chip" style="background:var(--done-bg);color:var(--done)">решено</span></div>'+
+      '<p><strong>'+escapeHtml(q.decision)+'.</strong> '+escapeHtml(q.result)+'</p>'+
+      '<ul class="factlist">'+facts+'</ul>'+
+      '<div class="linkrow">'+links+'</div></article>';
+  }).join("");
+  el.querySelectorAll("a[data-link]").forEach(a=>a.setAttribute("href", a.getAttribute("data-link")));
+}
+
+function renderFilters(){
+  const groups = [["all","Все"], ...Object.entries(GROUPS).map(([k,g])=>[k,g.short])];
+  const gf = document.getElementById("group-filters");
+  gf.innerHTML = groups.map(([k,l])=>'<button class="chip" type="button" data-crit-group="'+k+'" aria-pressed="'+(state.group===k)+'">'+escapeHtml(l)+'</button>').join("");
+  const sf = document.getElementById("status-filters");
+  sf.innerHTML = [["all","Все статусы"],["done","Подтверждено"],["partial","Частично"],["open","Открыто"]].map(([k,l])=>'<button class="chip" type="button" data-crit-status="'+k+'" aria-pressed="'+(state.status===k)+'">'+escapeHtml(l)+'</button>').join("");
+}
+
+function renderCriteria(){
+  const grid = document.getElementById("criteria-grid");
+  const q = state.query.trim().toLowerCase();
+  const items = CRITERIA.filter(c=>{
+    if(state.group!=="all" && c.group!==state.group) return false;
+    if(state.status!=="all" && c.status!==state.status) return false;
+    if(q && !(c.id+" "+c.title+" "+c.summary+" "+c.remains+" "+c.next).toLowerCase().includes(q)) return false;
+    return true;
+  });
+  document.getElementById("criteria-count").textContent = "Показано "+items.length+" из "+CRITERIA.length;
+  if(!items.length){grid.innerHTML='<div class="panel" style="padding:20px;grid-column:1/-1;color:#657b91">Ничего не найдено. Сбрось фильтр или измени запрос.</div>';return;}
+  grid.innerHTML = items.map(c=>{
+    const detailId = "detail-"+c.id;
+    const links = (c.links||[]).map(([label,href])=>'<a data-link="'+escapeHtml(href)+'">'+escapeHtml(label)+'</a>').join("");
+    return '<article class="panel crit-card" data-crit-id="'+c.id+'">'+
+      '<button class="crit-toggle" type="button" data-expand="true" aria-expanded="false" aria-controls="'+detailId+'">'+
+      '<span class="crit-id">'+c.id+'</span><span class="crit-title">'+escapeHtml(c.title)+'</span>'+statusBadge(c.status)+'<span class="crit-chev" aria-hidden="true">+</span></button>'+
+      '<p class="crit-summary">'+escapeHtml(c.summary)+'</p>'+
+      '<div class="crit-details hidden" id="'+detailId+'">'+
+      '<p><strong>Что осталось:</strong> '+escapeHtml(c.remains)+'</p>'+
+      '<p class="next"><strong>Следующий шаг:</strong> '+escapeHtml(c.next)+'</p>'+
+      '<div class="linkrow">'+links+'</div>'+
+      '</div></article>';
+  }).join("");
+  grid.querySelectorAll("a[data-link]").forEach(a=>a.setAttribute("href", a.getAttribute("data-link")));
+}
+
+function renderGates(){
+  const el = document.getElementById("gates-grid");
+  el.innerHTML = GATES.map(g=>'<article class="panel gate-card '+(g.state==="na"?"na":"")+'"><span class="gate-id">'+g.id+'</span><div class="gate-body"><div class="gate-title">'+escapeHtml(g.title)+'</div><p class="gate-req">'+escapeHtml(g.req)+'</p><p class="gate-note">'+escapeHtml(g.note)+'</p><div class="gate-state">'+(g.state==="na"?"неприменимо для 0.1":"ожидает подтверждения")+'</div></div></article>').join("");
+}
+
+function renderQuestionFilters(){
+  const labels = [["all","Все"],["stage","Этап 0.1"],["later","Позже"]];
+  const el = document.getElementById("oq-filters");
+  el.innerHTML = labels.map(([k,l])=>'<button class="chip" type="button" data-oq-group="'+k+'" aria-pressed="'+(state.oq===k)+'">'+escapeHtml(l)+'</button>').join("");
+}
+
+function renderQuestions(){
+  const el = document.getElementById("questions-grid");
+  const items = QUESTIONS.filter(q=>state.oq==="all" || q.bucket===state.oq);
+  document.getElementById("oq-count").textContent = "Показано "+items.length+" из "+QUESTIONS.length;
+  const tagLabel = {
+    now:'<span class="tag now">сейчас</span>',
+    stage:'<span class="tag stage">этап 0.1</span>',
+    later:'<span class="tag later">позже</span>'
+  };
+  el.innerHTML = items.map(q=>'<article class="panel question-card '+(q.bucket==="now"?"current":"")+'"><div class="question-head"><span class="question-id">'+q.id+'</span>'+tagLabel[q.bucket]+'</div><h3>'+escapeHtml(q.question)+'</h3><p class="question-why">'+escapeHtml(q.why)+'</p><p class="question-when"><b>Когда:</b> '+escapeHtml(q.when)+'</p></article>').join("");
+  if(!items.length) el.innerHTML='<div class="panel" style="padding:20px;color:#657b91">В этой группе открытых вопросов нет.</div>';
+}
+
+function renderClosed(){
+  document.getElementById("closed-list").innerHTML = CLOSED.map(c=>'<div class="closed-item"><b>'+c.id+'</b> · '+escapeHtml(c.title)+'<br>'+escapeHtml(c.result)+'</div>').join("");
+}
+
+function renderTimeline(){
+  document.getElementById("timeline-list").innerHTML = TIMELINE.map(t=>'<div class="tl-item '+t.state+'"><div class="tl-date">'+escapeHtml(t.date)+'</div><div class="tl-title">'+escapeHtml(t.title)+'</div><p class="tl-text">'+escapeHtml(t.text)+'</p></div>').join("");
+}
+
+function refreshCriteria(){renderCriteria();renderFilters();}
+function setGroup(group, scroll){
+  state.group = group;
+  renderCriteria();
+  renderFilters();
+  if(scroll){document.getElementById("criteria").scrollIntoView({behavior:"smooth",block:"start"});}
+}
+
+document.addEventListener("click", (e)=>{
+  const statusBtn = e.target.closest("[data-status-filter],[data-crit-status]");
+  if(statusBtn){
+    state.status = statusBtn.getAttribute("data-status-filter") || statusBtn.getAttribute("data-crit-status");
+    refreshCriteria();
+    document.getElementById("criteria").scrollIntoView({behavior:"smooth",block:"start"});
+    return;
+  }
+  const groupBtn = e.target.closest("[data-crit-group]");
+  if(groupBtn){setGroup(groupBtn.getAttribute("data-crit-group"), false);return;}
+  const phase = e.target.closest("[data-phase-group]");
+  if(phase){setGroup(phase.getAttribute("data-phase-group"), true);return;}
+  const oqBtn = e.target.closest("[data-oq-group]");
+  if(oqBtn){state.oq = oqBtn.getAttribute("data-oq-group"); renderQuestionFilters(); renderQuestions(); return;}
+  const expand = e.target.closest("[data-expand]");
+  if(expand){
+    const id = expand.getAttribute("aria-controls");
+    const panel = document.getElementById(id);
+    if(panel){
+      const open = expand.getAttribute("aria-expanded") === "true";
+      expand.setAttribute("aria-expanded", String(!open));
+      panel.classList.toggle("hidden", open);
+    }
+    return;
+  }
+  const option = e.target.closest(".option");
+  if(option){
+    const qid = option.getAttribute("data-qid");
+    const key = option.getAttribute("data-key");
+    choices[qid] = key;
+    document.querySelectorAll('.option[data-qid="'+qid+'"]').forEach(b=>b.setAttribute("aria-pressed", String(b.getAttribute("data-key")===key)));
+    const note = document.getElementById("choice-"+qid);
+    if(note) note.textContent = "Черновой выбор: " + key + ". Он не записан в документы; обсудим перед решением.";
+  }
+});
+
+document.getElementById("criteria-search").addEventListener("input", (e)=>{state.query=e.target.value;renderCriteria();});
+
+renderOverview();
+renderPhases();
+renderNow();
+renderFilters();
+renderCriteria();
+renderGates();
+renderQuestionFilters();
+renderQuestions();
+renderClosed();
+renderTimeline();
+</script>
+</body>
+</html>

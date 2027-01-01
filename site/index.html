@@ -19,6 +19,7 @@
     </a>
     <nav aria-label="Основная навигация">
       <a href="#status">Статус</a>
+      <a href="#download">Скачать</a>
       <a href="#channels">Каналы</a>
       <a href="#source">Исходный код</a>
     </nav>
@@ -31,7 +32,8 @@
         <h1 id="hero-title">Zarya OS</h1>
         <p class="lead">Светлая система, в которой установка, обновление и восстановление продуманы как единый путь пользователя.</p>
         <div class="actions">
-          <a class="button button-primary" href="https://github.com/YurinKonstantin/zarya-os/releases">Релизы и загрузки</a>
+          <a class="button button-primary" href="https://disk.yandex.ru/d/4mlFqooAyTGAWQ" target="_blank" rel="noopener" data-whole-iso>Скачать ISO целиком</a>
+          <a class="button button-secondary" href="https://github.com/YurinKonstantin/zarya-os/releases">Релизы и части ISO</a>
           <a class="button button-secondary" href="https://github.com/YurinKonstantin/zarya-os">Открыть репозиторий</a>
         </div>
         <p class="status-line"><span class="dot" aria-hidden="true"></span> Этап 0.1 · ранняя разработка</p>
@@ -75,7 +77,7 @@
       <div class="section-heading">
         <p class="eyebrow">Релизы</p>
         <h2 id="channels-title">Два канала — разные ожидания</h2>
-        <p>Все сборки публикуются в GitHub Releases. Стабильные версии и альфы для тестирования различаются заранее.</p>
+        <p>Сборки и контрольные суммы публикуются в GitHub Releases. Для установки одним файлом предусмотрен цельный ISO на Яндекс Диске.</p>
       </div>
 
       <div class="channel-grid">
@@ -89,6 +91,19 @@
           <p>Новые возможности и исправления до стабильного выпуска. Могут быть ошибки и незавершённые изменения; включается только явно.</p>
           <a href="https://github.com/YurinKonstantin/zarya-os/releases">Смотреть альфа-сборки <span aria-hidden="true">→</span></a>
         </article>
+      </div>
+
+      <div class="whole-iso" id="download">
+        <div class="whole-iso__copy">
+          <p class="eyebrow">Один файл</p>
+          <h3>Цельный установочный ISO</h3>
+          <p>Скачайте установочный образ целиком с Яндекс Диска — без сборки из частей. GitHub Releases остаются резервом и хранят контрольные суммы и подпись.</p>
+          <p class="whole-iso__status" id="whole-iso-status" role="status" aria-live="polite">Проверяем наличие ISO в папке на Яндекс Диске…</p>
+        </div>
+        <div class="whole-iso__actions">
+          <a class="button button-primary" href="https://disk.yandex.ru/d/4mlFqooAyTGAWQ" target="_blank" rel="noopener" data-whole-iso>Скачать ISO с Яндекс Диска</a>
+          <a class="button button-secondary" href="https://github.com/YurinKonstantin/zarya-os/releases">Контрольные суммы и части</a>
+        </div>
       </div>
     </section>
 
@@ -125,5 +140,86 @@
     </div>
     <p>Личный проект. Статус разработки и ограничения публикуются в репозитории.</p>
   </footer>
+  <script>
+  (() => {
+    const PAGE_URL = "https://disk.yandex.ru/d/4mlFqooAyTGAWQ";
+    const API_URL = "https://cloud-api.yandex.net/v1/disk/public/resources";
+    const status = document.getElementById("whole-iso-status");
+    const links = Array.from(document.querySelectorAll("[data-whole-iso]"));
+    if (!status || !links.length) return;
+
+    let iso = null;
+    let busy = false;
+
+    function formatSize(bytes) {
+      if (!Number.isFinite(bytes)) return "";
+      const gib = bytes / (1024 * 1024 * 1024);
+      return (gib >= 1 ? gib.toFixed(2).replace(".", ",") + " ГБ" : Math.round(bytes / (1024 * 1024)) + " МБ");
+    }
+
+    function setUnavailable(message) {
+      status.textContent = message;
+      for (const link of links) {
+        link.href = "#download";
+        link.removeAttribute("target");
+        link.setAttribute("aria-disabled", "true");
+        link.classList.add("button-disabled");
+      }
+    }
+
+    function setAvailable() {
+      status.textContent = "Готово к скачиванию: " + iso.name + (Number.isFinite(iso.size) ? " · " + formatSize(iso.size) : "") + ".";
+      for (const link of links) {
+        link.href = PAGE_URL;
+        link.setAttribute("aria-disabled", "false");
+        link.classList.remove("button-disabled");
+        link.addEventListener("click", startDownload);
+      }
+    }
+
+    async function startDownload(event) {
+      if (!iso) return;
+      event.preventDefault();
+      if (busy) return;
+      busy = true;
+      status.textContent = "Готовим прямую ссылку на ISO…";
+      try {
+        const params = new URLSearchParams({ public_key: PAGE_URL, path: iso.path });
+        const response = await fetch(API_URL + "/download?" + params.toString());
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+        if (!data.href) throw new Error("нет ссылки на скачивание");
+        status.textContent = "Загрузка " + iso.name + " начинается. Если она не началась, откройте папку на Яндекс Диске.";
+        window.location.href = data.href;
+      } catch (error) {
+        status.textContent = "Не удалось получить прямую ссылку — открываю папку на Яндекс Диске.";
+        window.open(PAGE_URL, "_blank", "noopener");
+      } finally {
+        busy = false;
+      }
+    }
+
+    const params = new URLSearchParams({ public_key: PAGE_URL, limit: "1000" });
+    fetch(API_URL + "?" + params.toString())
+      .then((response) => {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.json();
+      })
+      .then((data) => {
+        const items = (data._embedded && data._embedded.items) || [];
+        iso = items
+          .filter((item) => item.type === "file" && /\.iso$/i.test(item.name || ""))
+          .sort((a, b) => String(b.modified || "").localeCompare(String(a.modified || "")))[0];
+        if (!iso) {
+          setUnavailable("На Яндекс Диске файл ISO пока не загружен. Используйте части из GitHub Releases; кнопка включится после загрузки файла в папку.");
+          return;
+        }
+        setAvailable();
+      })
+      .catch(() => {
+        setUnavailable("Не удалось проверить Яндекс Диск. Откройте папку с ISO или используйте части из GitHub Releases.");
+      });
+  })();
+  </script>
 </body>
 </html>

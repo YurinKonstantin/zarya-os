@@ -1,0 +1,114 @@
+Zarya OS — этап 0.1, OQ-025 (вариант D) и 0.1-dev.37
+Дата: 2027-01-01
+Решение: D-044 — убрать все сторонние фоновые DNS/NTP/HTTP-обращения установленной системы.
+Стенд: VirtualBox 7.2.20, zarya-test (UEFI), zarya-builder (реестр/сборка).
+Образ: 0.1-dev.37, ID bff262d65977d560e4817a40df46baa505559a27dc3a300fe7de32687b11b308,
+размер 7 888 252 127 байт, 69 слоёв; метка образа ostree.commit=963d98884d00ac87e0764e543bcf2e7a690545125dabc43b9e08d3d3e9b5e0b3
+(фактический OSTree checksum развёрнутой v37 — ed203dcffb91f9692a1f94163940b32bd18c057f7d3b864b8cd79585a3aafcde, см. v38-доказательство),
+ядро 7.3.11-300.fc45.x86_64. Манифест sha256:a7224dd429b3e2c65f7c3bde2a1b905e626745213f80baf61b676a94f76aa81e;
+подписан legacy cosign 2.6.6 `.sig` и проверен публичным ключом.
+Сборка: в восстановленном основном хранилище podman (см. отдельное доказательство
+stage-0.1-v37-main-storage.txt), после решения D-045.
+
+=== 1. Что изменено в образе ===
+- /etc/NetworkManager/conf.d/20-connectivity-fedora.conf (перекрывает одноимённый
+  /usr/lib/NetworkManager/conf.d/20-connectivity-fedora.conf):
+    [connectivity]
+    enabled=false
+- /etc/NetworkManager/conf.d/99-zarya-no-dns.conf:
+    [main]
+    dns=none
+- /etc/resolv.conf — обычный файл (не symlink), только:
+    nameserver 127.0.0.1
+  без внешних nameserver.
+- /etc/chrony.conf — без pool/server/sourcedir:
+    driftfile /var/lib/chrony/drift
+    makestep 1.0 3
+    rtcsync
+- systemd-resolved.service, systemd-resolved-monitor.socket, systemd-resolved-varlink.socket
+  и systemd-timesyncd.service замаскированы (symlink -> /dev/null).
+Проверено в rootfs образа через `podman image mount`.
+
+=== 2. Обновление v36 → v37 на zarya-test ===
+До обновления: 0.1-dev.36 (digest c1c73aca…), rollback 0.1-dev.35 (835f1fbd…).
+  bootc update --check:
+    Update available for: docker://10.10.0.1:5000/zarya-os:0.1-dev
+    Version: 0.1-dev.37
+    Digest: sha256:a7224dd4…a81e
+    Total new layers: 69; Removed layers: 4 (396.9 MB); Added layers: 4 (396.9 MB)
+  bootc update:
+    layers already present: 65; layers needed: 4 (396.9 MB)
+    Deploying...done (43 seconds)
+    Queued for next boot; Version 0.1-dev.37; Digest sha256:a7224dd4…a81e
+После перезагрузки:
+  /usr/lib/os-release: VERSION="0.1-dev.37", PRETTY_NAME="Zarya OS 0.1-dev.37",
+    BUILD_ID=20270101.37; /etc/zarya-release = "Zarya OS release 0.1-dev.37".
+  zarya-about --text: Zarya OS 0.1-dev.37; Сборка 20270101.37; Zarya Kernel 7.3.11;
+    Zarya Desktop 6.8.4; Zarya Browser 162.0.2.
+  bootc status: booted 0.1-dev.37 (sha256:a7224dd4…); rollback 0.1-dev.36
+    (sha256:c1c73aca…); staged null; timer bootc-fetch-apply-updates.timer
+    enabled/active.
+  Маркеры /var/home/ztest/zarya-a0105-marker, zarya-v36-marker и zarya-v37-marker
+    сохранены (владелец ztest:ztest).
+  В установленной системе:
+    /etc/resolv.conf — обычный файл, nameserver 127.0.0.1;
+    /etc/chrony.conf — без внешних источников;
+    /etc/NetworkManager/conf.d/20-connectivity-fedora.conf — enabled=false;
+    systemctl is-enabled systemd-resolved → masked;
+    systemctl is-active systemd-resolved → inactive;
+    systemctl is-enabled chronyd → enabled; is-active → active (без источников);
+    timeout 5 getent ahosts example.com → пусто, rc=13;
+    bootc update --check → "No changes in: docker://10.10.0.1:5000/zarya-os:0.1-dev".
+    То есть канал обновлений и проверка подписи работают по IP реестра без DNS.
+
+=== 3. Чистый перехват загрузки v37 ===
+Включён VirtualBox NIC trace на nat (enp0s3, 10.0.2.15/24) и intnet zarya-net
+(enp0s8, 10.10.0.2/24). ВМ загружена в 0.1-dev.37 без debug-shell; после загрузки
+выполнены SSH-проверки и bootc update --check, затем ВМ выключена.
+Окно перехвата: 2027-01-01T17:20:52Z .. 2027-01-01T17:28:11Z (7 мин 19 с).
+Файлы (хост, work/ не коммитится):
+  work/vm/traffic/intnet-20270101-v37.pcap  28728 байт
+    SHA-256 4F470665B9D64A16C1B8DF3338187F5527F0EE51A28FDD79DD68C53EC5C5D0F8
+  work/vm/traffic/nat-20270101-v37.pcap     42129 байт
+    SHA-256 A6A6E21E3F35F3F0ADFCF8B6164EBF4DBD8ED4AA945C00A55E83B55D4A3F0CC2
+
+Результат (python tools/pcap-summary.py и проверка внешних адресов):
+  intnet: 87 пакетов; внешних адресов — 0; DNS — 0; NTP — 0; HTTP/443/80 — 0.
+    Единственный TCP-поток к внешнему для стенда адресу — наш реестр:
+    10.10.0.1:5000 ↔ 10.10.0.2:56952 (37 пакетов, bootc update --check,
+    t≈62 с). Остальное — локальный mDNS/IGMP/ICMPv6/ARP (224.0.0.251, 224.0.0.22,
+    ff02::fb, ff02::16, link-local).
+  nat: 266 пакетов; внешних адресов — 0; DNS — 0; NTP — 0; HTTP/443/80 — 0.
+    Только SSH-управление 10.0.2.2 ↔ 10.0.2.15:22, DHCP (2 пакета) и локальный
+    mDNS/ICMPv6/ARP; внешних обращений нет.
+  В v36 в аналогичном окне присутствовали DNS 8.8.8.8, NTP UDP/123 к пулу
+  2.fedora.pool.ntp.org и HTTP connectivity-check fedoraproject.org:80
+  (см. stage-0.1-v35-update-network.txt); в v37 их нет.
+
+=== 4. Следствия и границы ===
+- В dev-образе v37 внешнее разрешение имён отключено: работают только /etc/hosts
+  и localhost; внешние имена не резолвятся. Канал обновлений использует IP
+  10.10.0.1:5000 и DNS не требует.
+- Внешняя синхронизация времени chrony отключена (нет pool/server/sourcedir);
+  время берётся из RTC/гипервизора. Для production нужен собственный DNS и NTP.
+- Магазин на этапе 0.1 отсутствует; сторонние репозитории/Flatpak-remotes
+  остаются отключены. G-06 требует отдельной итоговой приёмки.
+- Изменения внесены в image/ (Containerfile и image/files), версия 0.1-dev.37.
+  Для возврата к внешнему DNS/NTP нужно осознанно удалить/изменить эти файлы
+  и пересобрать образ; это не делается молча.
+
+=== 5. Воспроизведение ===
+  # проверка конфигурации образа:
+  M=$(sudo podman image mount 10.10.0.1:5000/zarya-os:0.1-dev.37)
+  sudo cat "$M/etc/resolv.conf"; sudo cat "$M/etc/chrony.conf"
+  sudo cat "$M/etc/NetworkManager/conf.d/20-connectivity-fedora.conf"
+  sudo ls -l "$M/etc/systemd/system/systemd-resolved.service"
+  sudo podman image unmount 10.10.0.1:5000/zarya-os:0.1-dev.37
+  # на установленной ВМ:
+  bootc update --check
+  bootc update; systemctl reboot
+  bootc status; zarya-about --text; systemctl is-enabled systemd-resolved
+  timeout 5 getent ahosts example.com; echo $?
+  # анализ pcap (хост):
+  python tools/pcap-summary.py work/vm/traffic/intnet-20270101-v37.pcap
+  python tools/pcap-summary.py work/vm/traffic/nat-20270101-v37.pcap

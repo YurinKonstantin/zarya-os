@@ -1,0 +1,184 @@
+Zarya OS — этап 0.1, NTP MSK-IX (D-046), цельный ISO (D-047) и 0.1-dev.38
+Дата: 2027-01-01
+Решения: D-046 — NTP-исключение, уточняющее D-044; D-047 — цельный ISO на внешнем
+HTTPS-зеркале (основной — Яндекс Диск), OQ-027 открыт.
+Стенд: VirtualBox 7.2.20, zarya-test (UEFI), zarya-builder (реестр/сборка).
+Образ: 0.1-dev.38, ID d508e6f13ee93a803c762f4a12ed0e870ff7d5039ce5fae2e9d765a2910c8513,
+размер 7 888 253 152 байта, 69 слоёв, ядро 7.3.11-300.fc45.x86_64.
+Манифест sha256:f51030116bb6c7899ad8b01ef27494494673fa8adde698af93261c077d8571c1;
+подписан legacy cosign 2.6.6 `.sig` и проверен публичным ключом.
+Фактические OSTree-развёртывания (bootc status): v38 — 16bc4e2237859b1f608636b902ad0d4a061a8fc65640f08450a8aee806c01cbb,
+rollback v37 — ed203dcffb91f9692a1f94163940b32bd18c057f7d3b864b8cd79585a3aafcde.
+Метка образа ostree.commit=963d98884d00ac87e0764e543bcf2e7a690545125dabc43b9e08d3d3e9b5e0b3
+у v37 и v38 совпадает и не описывает развёрнутый коммит.
+
+=== 1. Что изменено в v38 ===
+- /etc/chrony.conf:
+    # Zarya OS: approved external NTP sources (D-046).
+    # IP addresses are used because external DNS is disabled in this dev image.
+    server 194.190.168.1 iburst
+    server 2001:6d0:ffd4::1 iburst
+    driftfile /var/lib/chrony/drift
+    makestep 1.0 3
+    rtcsync
+- Версия: 0.1-dev.38, BUILD_ID=20270101.38 (Containerfile, zarya-release, os-release).
+- Без изменений из v37: connectivity-check выключен; systemd-resolved.* и
+  systemd-timesyncd.service замаскированы; /etc/resolv.conf — локальный файл с
+  nameserver 127.0.0.1; NetworkManager dns=none; chronyd включён.
+- ntp.ix.ru и ВНИИФТРИ не добавлены: нужны IP-адреса или разрешение на имена в /etc/hosts.
+
+=== 2. Сборка и публикация ===
+  cd /home/zarya/zarya-build
+  sudo podman build -t 10.10.0.1:5000/zarya-os:0.1-dev.38 -f image-v38/Containerfile image-v38
+  # Successfully tagged; ID d508e6f13ee9; 69 layers; config digest = image ID.
+  sudo podman push 10.10.0.1:5000/zarya-os:0.1-dev.38
+  sudo podman tag 10.10.0.1:5000/zarya-os:0.1-dev.38 10.10.0.1:5000/zarya-os:0.1-dev
+  sudo podman push 10.10.0.1:5000/zarya-os:0.1-dev
+  # Манифест тега 0.1-dev: sha256:f51030116bb6c7899ad8b01ef27494494673fa8adde698af93261c077d8571c1
+  # 69 слоёв, сумма слоёв и config 3 798 737 232 байта (сжатые данные реестра).
+  COSIGN_PASSWORD='' /home/zarya/cosign2-linux-amd64 sign --key /home/zarya/zarya-keys/cosign.key \
+    --upload=true --yes --tlog-upload=false --registry-referrers-mode legacy \
+    10.10.0.1:5000/zarya-os@sha256:f5103011…c1
+  COSIGN_PASSWORD='' /home/zarya/cosign2-linux-amd64 verify --key /home/zarya/zarya-keys/cosign.pub \
+    --insecure-ignore-tlog=true 10.10.0.1:5000/zarya-os@sha256:f5103011…c1
+  # The cosign claims were validated; the signatures were verified against the specified public key.
+Проверено внутри образа (podman image mount): chrony.conf с двумя server; os-release
+VERSION=0.1-dev.38, BUILD_ID=20270101.38; zarya-release 0.1-dev.38; resolv.conf только
+nameserver 127.0.0.1; маски systemd-resolved.* и systemd-timesyncd → /dev/null;
+chronyd.service в multi-user.target.wants.
+
+=== 3. Обновление v37 → v38 на zarya-test ===
+До обновления: VERSION=0.1-dev.37, chrony.conf без server, booted v37 (a7224dd4…),
+rollback v36 (c1c73aca…), маркер /var/home/ztest/zarya-v37-marker с 2027-01-01T17:14:59Z.
+  bootc update --check:
+    Update available for: docker://10.10.0.1:5000/zarya-os:0.1-dev
+    Version: 0.1-dev.38; Digest: sha256:f5103011…c1
+    Total new layers: 69    Size: 3.8 GB
+    Removed layers: 2     Size: 259.5 MB; Added layers: 2     Size: 259.5 MB
+  bootc update:
+    layers already present: 67; layers needed: 2 (259.5 MB)
+    Deploying...done (36 seconds)
+    Queued for next boot: 10.10.0.1:5000/zarya-os:0.1-dev
+  before_utc=2027-01-01T18:26:10Z; after_utc=2027-01-01T18:29:01Z
+  bootc status до перезагрузки: staged 0.1-dev.38 (f5103011…), booted 0.1-dev.37
+  (a7224dd4…), rollback 0.1-dev.36 (c1c73aca…), cachedUpdate v38, rollbackQueued: false.
+После перезагрузки (SSH ready через 60 с, 18:30:51Z):
+  VERSION="0.1-dev.38"; PRETTY_NAME="Zarya OS 0.1-dev.38"; BUILD_ID=20270101.38;
+  /etc/zarya-release = "Zarya OS release 0.1-dev.38".
+  bootc status: booted 0.1-dev.38 (sha256:f5103011…c1), rollback 0.1-dev.37
+  (sha256:a7224dd4…a81e), staged: null, rollbackQueued: false.
+  Маркеры: zarya-v37-marker (2027-01-01T17:14:59Z) и zarya-v38-marker (2027-01-01T18:26:10Z)
+  в /var/home/ztest на месте; владелец ztest.
+  bootc update --check: "No changes in: docker://10.10.0.1:5000/zarya-os:0.1-dev".
+  /etc/resolv.conf: только nameserver 127.0.0.1; systemd-resolved — masked.
+  systemctl is-enabled chronyd → enabled; is-active → active.
+
+=== 4. NTP в загруженной v38 ===
+  chronyc tracking:
+    Reference ID : C2BEA801 (194.190.168.1); Stratum : 2; Leap status : Normal;
+    System time : 0.000000793 seconds slow of NTP time; Last offset : +0.001151812 s.
+  chronyc -n sources:
+    ^* 194.190.168.1        1  6  17  ...  -480us[ +672us] +/- 2819us
+    ^? 2001:6d0:ffd4::1     0  7   0  ...  +0ns[ +0ns] +/- 0ns
+  chronyc -n ntpdata 194.190.168.1:
+    Remote address 194.190.168.1:123; Local address 10.0.2.15; Mode Server; Stratum 1;
+    Reference ID 474C4E00 (GLN); Offset -0.000672119 s; NTP tests 111 111 1111;
+    Authenticated: No.
+  Вывод: IPv4-источник MSK-IX достигнут, система синхронизирована (stratum 2).
+  IPv6-источник 2001:6d0:ffd4::1 прописан и chronyd открывает сокет и отправляет пакеты,
+  но в NAT-сети VirtualBox ответа нет (stratum 0, reach 0) — IPv6-синхронизация в этом
+  стенде не подтверждена. NTP используется без NTS/аутентификации.
+  timeout 5 getent ahosts example.com → rc=13 (внешний DNS не работает).
+
+=== 5. Ручной откат v38 → v37 и возврат ===
+  bootc rollback: Next boot: rollback deployment; bootOrder: rollback; rollbackQueued: true.
+  После перезагрузки: VERSION="0.1-dev.37", BUILD_ID=20270101.37; chrony.conf без server
+  (образ v37); booted v37 (a7224dd4…), rollback-кандидат v38 (f5103011…);
+  маркеры v37 и v38 сохранены; rollbackQueued: false.
+  bootc update → staged v38; после перезагрузки (18:35:09Z): booted 0.1-dev.38
+  (sha256:f5103011…c1), rollback 0.1-dev.37 (sha256:a7224dd4…a81e), staged: null;
+  chronyd active; chronyc sources: IPv4 ^* reach 17, IPv6 ^? reach 0.
+Это проверка ручного отката, а не автоматического отката после неудачной загрузки.
+
+=== 6. Чистый pcap загрузки v38 ===
+ВМ выключена; boot1=disk, boot2=dvd; nictrace на обоих NIC; startvm headless.
+  capture_start_utc=2027-01-01T18:35:18Z
+  capture_end_utc=2027-01-01T18:42:40Z  (7 мин 22 с)
+Во время захвата (18:36:28Z): VERSION=0.1-dev.38; chronyd active; getent ahosts example.com
+→ rc=13; bootc update --check: "No changes in: docker://10.10.0.1:5000/zarya-os:0.1-dev".
+Статистика (tools/pcap-summary.py + разбор внешних адресов, частных/локальных/мультикаст
+и loopback исключали):
+  work/vm/traffic/nat-20270101-v38.pcap
+    размер 62 949 байт; 387 пакетов; SHA-256 3ED14FA8942CD05478E08C55D47A7341C30730B64B822A91F0CB08AAF5DF4570
+    внешних пакетов 25, все — NTP UDP/123 к разрешённым адресам:
+      194.190.168.1:    9 отправлено, 9 получено (ответы приходят);
+      2001:6d0:ffd4::1: 7 отправлено, 0 получено (в этом NAT ответа нет).
+    DNS-пакетов 0; HTTP/443/80 0; DHCP 2; прочих внешних пакетов 0.
+    Внешние потоки: только 10.0.2.15:? → 194.190.168.1:123 и обратно; fe80::…/fd17:…
+    → 2001:6d0:ffd4::1:123 (односторонние). Остальное — SSH 10.0.2.2 → 10.0.2.15:22,
+    DHCP 10.0.2.2:67 и локальный multicast.
+  work/vm/traffic/intnet-20270101-v38.pcap
+    размер 29 567 байт; 89 пакетов; SHA-256 F9EC581CE3DF2DC3628FCBDD8AC2DC47D394A1351EB76769A4C33DFC00E4C77D
+    внешних пакетов 0; DNS/NTP/HTTP 0; только наш реестр 10.10.0.1:5000 ↔ 10.10.0.2
+    и локальный mDNS/IGMP/ICMPv6.
+  Разрешённые NTP-источники D-046: 194.190.168.1 и 2001:6d0:ffd4::1. Других внешних
+  обращений в pcap нет; внешний DNS и HTTP отсутствуют.
+  Полные pcap остаются в work/ (не в репозитории); инструмент разбора:
+  tools/pcap-summary.py; доказательство v37: docs/assets/stage-0.1-v37-no-external.txt.
+
+=== 7. Цельный ISO (D-047, OQ-027) ===
+- GitHub Release v0.1.0-alpha.1 хранит ISO c8 (4 641 431 552 байта) тремя частями;
+  GitHub ограничивает файл 2 ГиБ. Части не менялись.
+- Решение D-047: основное внешнее HTTPS-зеркало для цельного ISO — Яндекс Диск;
+  GitHub-части остаются резервом. Публичная ссылка и загрузка пока не выполнены: нужен
+  доступ к Яндекс Диску и публичная ссылка — OQ-027.
+- tools/release-parts.py: добавлены
+    mirror MANIFEST --url HTTPS --provider yandex-disk [--label "Яндекс Диск"]
+      (пишет необязательный whole_iso.mirrors; HTTP отклоняется; повтор того же URL
+       обновляет запись, не дублирует её);
+    verify-whole MANIFEST --file PATH
+      (сверяет размер и SHA-256 цельного файла с полями iso манифеста).
+  Подпись SHA256SUMS остаётся источником SHA-256 ISO; ссылка на зеркало не заменяет
+  проверку. Манифест версии 1 остаётся совместимым: блок whole_iso необязателен.
+- Проверка инструмента на тестовом файле 5000 байт (3 части по 1800/1800/1400):
+    split → 3 части, SHA-256 69dbee89…c3b5a1;
+    mirror с https://disk.yandex.ru/d/example-placeholder (тестовый манифест, не публикация)
+      → 1 запись whole_iso.mirrors;
+    mirror с http://example.com/iso → rc=1, "mirror URL must be an absolute https URL";
+    verify-whole с исходным файлом → verified whole ISO, SHA-256 совпал;
+    verify-whole с файлом, изменённым в одном байте → rc=1, "checksum mismatch";
+    join → все 3 части проверены, итоговый файл совпал;
+    py_compile tools/release-parts.py → OK.
+- В публикуемых документах/сайте фактическая ссылка на Яндекс Диск не указана. Сайт
+  не изменялся до появления реальной ссылки, чтобы не публиковать несуществующий адрес.
+
+=== 8. Очистка после проверок ===
+На zarya-test: systemctl disable --now sshd; rm -f /root/.ssh/authorized_keys; rmdir
+/root/.ssh; systemctl poweroff. После выключения: boot1=dvd, boot2=disk, nictrace1/2=off.
+Итог: zarya-test выключена, установлена v38, rollback v37, порядок DVD→диск, trace off.
+Исходники v38 оставлены на builder в /home/zarya/zarya-build/image-v38; временный
+storage-root не создавался.
+
+=== 9. Ограничения ===
+- IPv6-источник настроен, но в NAT-стенде не получил ответа; IPv6-синхронизация не
+  подтверждена. IPv4-синхронизация с ntp.msk-ix.ru подтверждена.
+- NTP без NTS/аутентификации; доверие ограничено выбранными IP-адресами.
+- Автоматический откат после неудачной загрузки/health-проверки и отдельная среда
+  восстановления (A-01-04/A-01-09/G-05) не реализованы; ручной откат v38 → v37 проверен.
+- Цельный ISO: механизм поддержки готов, но файл не загружен на Яндекс Диск и публичной
+  ссылки нет (OQ-027); GitHub-части alpha.1 остаются доступным способом.
+- v38 — dev-сборка; публичный alpha v0.1.0-alpha.1 (v34/c8) не менялся.
+
+=== 10. Воспроизведение ===
+  # builder:
+  sudo podman build -t 10.10.0.1:5000/zarya-os:0.1-dev.38 -f image-v38/Containerfile image-v38
+  sudo podman push 10.10.0.1:5000/zarya-os:0.1-dev.38
+  sudo podman tag 10.10.0.1:5000/zarya-os:0.1-dev.38 10.10.0.1:5000/zarya-os:0.1-dev
+  sudo podman push 10.10.0.1:5000/zarya-os:0.1-dev
+  # на установленной v37:
+  bootc update --check; bootc update; systemctl reboot
+  bootc status; chronyc tracking; chronyc -n sources; chronyc -n ntpdata 194.190.168.1
+  bootc rollback; systemctl reboot; bootc update; systemctl reboot
+  # разбор pcap на хосте:
+  python tools/pcap-summary.py work/vm/traffic/nat-20270101-v38.pcap
+  python tools/pcap-summary.py work/vm/traffic/intnet-20270101-v38.pcap

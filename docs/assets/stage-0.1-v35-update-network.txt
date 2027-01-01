@@ -1,0 +1,147 @@
+Zarya OS — этап 0.1, доказательство A-01-05 (фиксация сетевых обращений при обновлении)
+Дата: 2027-01-01
+Стенд: VirtualBox 7.2.20, zarya-test (UEFI), установленная 0.1-dev.34 → 0.1-dev.35
+Реестр: zarya-builder (VirtualBox), 10.10.0.1:5000, HTTPS с dev-CA, strict TLS
+Канал: 10.10.0.1:5000/zarya-os:0.1-dev, подпись cosign 2.6.6 legacy .sig
+
+ВАЖНО: 0.1-dev.35 — ТЕСТОВАЯ OCI-дельта-сборка от подписанной 0.1-dev.34,
+а не полноценная пересборка по image/Containerfile. Причина: закреплённый в
+Containerfile digest базового образа sha256:06051a006dad9010089db84295cdeac130b63cf910cf2340eaa1886dc4c4d59b
+больше не найден в quay.io (проверено 2027-01-01, HTTP 404). Попытка podman build
+дельты на builder дважды зависала (builder перезапускался без удаления дисков/ключей).
+Состав v35: те же 69 базовых слоёв v34 + слой с
+/etc/zarya-release и /usr/lib/os-release (версия 0.1-dev.35, BUILD_ID 20270101.35),
+изменённые config/манифест. Исходные версионные файлы лежат в рабочей копии image/.
+Скрипт публикации (вне репозитория): work/vm/make-v35.py; логи попыток
+podman build: work/vm/build-v35.log и work/vm/build-v35-delta.log.
+
+=== 1. Подозрительное состояние канала до проверки ===
+Фактический манифест тега 0.1-dev / 0.1-dev.34:
+  sha256:975328dbd3906f63bbef792121284ab9f61a944cef59c2b3f644eea2c9be1528
+Установленная v34 записала imageDigest:
+  sha256:9a634a491f79b169b7635506b912fca23fd9d27fb3c07e0a69f29517924c16d3
+Подпись существовала только для digest 9a634a… (манифест по этому digest отсутствует, 404),
+для фактического 975328… legacy-подписи не было. Поэтому на тестовой ВМ:
+  # bootc update --check
+  error: Upgrading: Preparing import: Fetching manifest: failed to invoke method OpenImage: A signature was required, but no signature exists
+
+Исправление 2027-01-01: фактический манифест 975328… подписан legacy-подписью
+/home/zarya/cosign2-linux-amd64 (cosign v2.6.6, --tlog-upload=false,
+--registry-referrers-mode legacy). После этого:
+  # bootc update --check
+  No changes in: docker://10.10.0.1:5000/zarya-os:0.1-dev
+На builder осталось также OCI-артефакт подписи от cosign v3.1.7 (тег sha256-975328…),
+он не использовался для проверки; для канала нужна legacy .sig (sha256-975328….sig).
+
+=== 2. Публикация тестовой v35 ===
+Base manifest (0.1-dev.34): sha256:975328dbd3906f63bbef792121284ab9f61a944cef59c2b3f644eea2c9be1528, 69 слоёв
+Layer diff_id:             sha256:234a9fbf95e93b4e87a233795cd0b7be6590be57700cf8884d9d5c25a99eca50
+Layer digest (tar+gzip):   sha256:d6b81cc7b51472458bacf0697e79be01088b2f8053843d7315c96f662cb35dc1, 285 байт
+Config digest:             sha256:6ff5b230b164916fa6d895409c2f692d6894891be7c082734366547be52bf2b3, 14512 байт
+New manifest digest:       sha256:835f1fbd2b8336d56a53fef28a00e10cc0bbc6e159b60a8c3327a22be50df7dd, 11740 байт, 70 слоёв
+Теги: 0.1-dev.35 и 0.1-dev → 835f1fbd…
+Legacy .sig: sha256-835f1fbd2b8336d56a53fef28a00e10cc0bbc6e159b60a8c3327a22be50df7dd.sig
+    (манифест подписи sha256:269978d711a1f17c88f78a301a61d3e5eadd319ede36ce9b3c0e83161e0a367c)
+Проверка cosign 2.6.6 по публичному ключу: подпись валидна.
+
+=== 3. Наблюдаемое обновление на установленной ВМ ===
+До обновления (по SSH root@127.0.0.1:2223, порт-форвард VirtualBox):
+  VERSION="0.1-dev.34"
+  /var/home/ztest/zarya-a0105-marker: "A-01-05 marker before update v34->v35 2027-01-01T12:24:17Z"
+  owner ztest:ztest, mode 0644
+  bootc status: booted 0.1-dev.34 (digest 9a634a…); timer bootc-fetch-apply-updates.timer enabled/active
+
+  # bootc update --check
+  Update available for: docker://10.10.0.1:5000/zarya-os:0.1-dev
+    Version: 0.1-dev.35
+    Digest: sha256:835f1fbd2b8336d56a53fef28a00e10cc0bbc6e159b60a8c3327a22be50df7dd
+  Total new layers: 70    Size: 3.8 GB
+  Removed layers:   69    Size: 7.9 GB
+  Added layers:     70    Size: 3.8 GB
+  (после этого в bootc status появился cachedUpdate 0.1-dev.35; staged ещё null)
+
+  # bootc update
+  layers already present: 69; layers needed: 1 (285 bytes)
+  Deploying...done (35 seconds)
+  Queued for next boot: 10.10.0.1:5000/zarya-os:0.1-dev
+    Version: 0.1-dev.35
+    Digest: sha256:835f1fbd2b8336d56a53fef28a00e10cc0bbc6e159b60a8c3327a22be50df7dd
+  staged: 0.1-dev.35; booted: 0.1-dev.34; rollback: null
+
+После перезагрузки:
+  /usr/lib/os-release:
+    NAME="Zarya OS"
+    VERSION="0.1-dev.35"
+    PRETTY_NAME="Zarya OS 0.1-dev.35"
+    VARIANT="Zarya OS"
+    BUILD_ID=20270101.35
+  /etc/zarya-release: Zarya OS release 0.1-dev.35
+  /var/home/ztest/zarya-a0105-marker: сохранён, 59 байт, ztest:ztest
+  zarya-about --text: Zarya OS: 0.1-dev.35; Сборка: 20270101.35;
+    Zarya Kernel: 7.3.11; Zarya Desktop: 6.8.4; Zarya Browser: 162.0.2
+  bootc status: booted 0.1-dev.35 (digest 835f1fbd…);
+    rollback 0.1-dev.34 (digest 9a634a…); staged: null; rollbackQueued: false
+  bootc-fetch-apply-updates.timer: enabled, active
+
+=== 4. Перехват сетевых обращений (VirtualBox NIC trace) ===
+Перехват включён для обоих NIC тестовой ВМ: nic1 NAT (enp0s3, 10.0.2.15/24,
+default via 10.0.2.2) и nic2 intnet zarya-net (enp0s8, 10.10.0.2/24).
+Тестовая сеть создана профилем NetworkManager zarya-update-test; default route
+остался через NAT, то есть у системы был и внешний выход.
+Файлы (в рабочей копии, work/ не коммитится):
+  work/vm/traffic/intnet-20270101-boot.pcap  227817 байт
+    SHA-256 7E4082E764858A0C1669A3F101C37F4084AA49640E4096D0E47C1081BFBEAF52
+  work/vm/traffic/nat-20270101-boot.pcap     277187 байт
+    SHA-256 0A87B5AEE9C16F004E981482FDDB170FDE41D611A7BA89F3E14FE17351BA5C7A
+Время в pcap относительное (t=0 примерно старт ВМ 2027-01-01 12:03:27 UTC).
+Окно проверки/обновления: t≈1096.8–1252.7 с → ≈12:21:44–12:24:20 UTC
+(команды bootc update --check и bootc update; перезагрузка была позже).
+
+Сводка (python tools/pcap-summary.py <pcap> --start 1090 --end 1260):
+  intnet: 302 пакета; 293 пакета относятся к 10.10.0.1/10.10.0.2; все IPv4-потоки —
+    TCP 10.10.0.2:<временный порт> ↔ 10.10.0.1:5000, только порт 5000;
+    плюс 8 ARP-кадров и 1 ICMPv6 Router Solicitation (link-local ff02::2).
+    Внешних адресов в этом pcap нет.
+  nat: 415 пакетов; основной объём — наш SSH-сеанс 10.0.2.15:22 ↔ 10.0.2.2:<порт>
+    (порт-форвард VirtualBox, управляющие команды); других TCP-портов, кроме 22,
+    в окне нет, за исключением фоновой проверки связности (см. ниже).
+
+Фоновые сторонние обращения, НЕ являющиеся трафиком bootc-обновления:
+  - DNS к 8.8.8.8:53 (не наш сервер): в окне t=1203.5 запрос fedoraproject.org;
+    всего за загрузку 24 запроса fedoraproject.org, 6 — 2.fedora.pool.ntp.org,
+    также обратные in-addr.arpa/ip6.arpa;
+  - в момент t≈1203.4 (≈12:23:31 UTC) — 11 TCP SYN на порт 80 к публичным
+    IPv6-адресам fedoraproject.org (2604:1580:…, 2600:1f14:…, 2600:1f18:…,
+    2605:bc80:…, 2620:52:6:…, 2606:f640:…), по одному пакету на адрес;
+    по признакам (DNS fedoraproject.org и SYN на 80 к его IPv6-адресам) это
+    проверка связности; точный инициатор в этом прогоне не устанавливался;
+    не загрузка метаданных обновления и не магазин;
+  - NTP UDP/123: имена 2.fedora.pool.ntp.org резолвятся через тот же сторонний DNS,
+    затем идут пакеты к публичным серверам пула (91.206.16.3, 92.241.18.100,
+    79.120.8.41, 195.218.227.230, 195.90.182.235 и др.; всего 117 пакетов к 9
+    адресам за загрузку). В окне обновления — 8 пакетов (4 сервера × 2);
+  Эти обращения идут с NIC1 (NAT) и не относились к bootc-потоку; для G-06 их
+  нужно либо отключить/перенастроить, либо явно включить в исключения.
+
+Вывод по A-01-05: обновление и его метаданные в проверенном окне шли только через
+наш HTTPS-реестр 10.10.0.1:5000 (и только подписанный образ); магазина на этапе 0.1
+нет. Сторонние DNS/NTP/connectivity-check — отдельная находка, не трафик обновления,
+но ограничение для независимости системы в целом.
+
+=== 5. Воспроизведение команд ===
+  # пакетная сводка (хост):
+  python tools/pcap-summary.py work/vm/traffic/intnet-20270101-boot.pcap --start 1090 --end 1260
+  python tools/pcap-summary.py work/vm/traffic/nat-20270101-boot.pcap --start 1090 --end 1260
+  # на установленной ВМ:
+  bootc update --check
+  bootc update
+  systemctl reboot
+  bootc status
+  grep -E '^(NAME|VERSION|PRETTY_NAME|VARIANT|BUILD_ID)=' /usr/lib/os-release
+  cat /etc/zarya-release
+  cat /var/home/ztest/zarya-a0105-marker
+  zarya-about --text
+  # на builder:
+  COSIGN_PASSWORD='' /home/zarya/cosign2-linux-amd64 verify \
+    --key /home/zarya/zarya-keys/cosign.pub --insecure-ignore-tlog=true \
+    10.10.0.1:5000/zarya-os@sha256:835f1fbd2b8336d56a53fef28a00e10cc0bbc6e159b60a8c3327a22be50df7dd

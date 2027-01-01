@@ -1,0 +1,128 @@
+Zarya OS — этап 0.1, доказательство полной сборки 0.1-dev.36 и закрытия OQ-024
+Дата: 2027-01-01
+Стенд: VirtualBox 7.2.20, zarya-builder (сборка/реестр) и zarya-test (UEFI, проверка обновления)
+
+=== 1. База образа ===
+Старый закреплённый digest в image/Containerfile:
+  quay.io/fedora/fedora-kinoite@sha256:06051a006dad9010089db84295cdeac130b63cf910cf2340eaa1886dc4c4d59b
+  2027-01-01: HTTP 404 (digest отсутствует в quay.io; в registry.fedoraproject.org тоже 404).
+
+Актуальный тег 45 в quay.io на 2027-01-01:
+  index digest:               sha256:0c0664c7c40309eb0a95e1c7e60fce832172821857ec4fdd81b188ee3b20d754
+  amd64 manifest digest:      sha256:22e610c975d1b31421097e875a093a8a1366ca258bd6e6e52f6eac7d77707547
+  config digest:              sha256:a828885deb96ea695d852f1a02c517cb79af3b32db5b05fcbd96e3ae82725c5b
+  версия Fedora:              45.20270101.0
+  created:                     2027-01-01T00:40:56Z
+  ostree.commit:              963d98884d00ac87e0764e543bcf2e7a690545125dabc43b9e08d3d3e9b5e0b3
+  ostree.linux:               7.3.11-300.fc45.x86_64
+  слоёв:                       65
+
+image/Containerfile обновлён: FROM закреплён на amd64-манифест
+sha256:22e610c975d1b31421097e875a093a8a1366ca258bd6e6e52f6eac7d77707547;
+версия Zarya поднята до 0.1-dev.36 (zarya-release, os-release, BUILD_ID 20270101.36).
+Это изменение зависимости зафиксировано решением D-043 и закрывает OQ-024.
+Публичный alpha-релиз v0.1.0-alpha.1 (ISO c8, v34) не менялся; v35 остаётся
+тестовой OCI-дельтой в реестре.
+
+=== 2. Сборка ===
+Основное rootful-хранилище podman builder (/var/lib/containers) повреждено:
+pull новой базы падал с "parent layer 4ebe71ee... unknown layer: ... no such file
+or directory", сборка в основном хранилище зависала (CPU 100%, без записи на диск).
+Существующие образы v34/installer/реестр не удалялись; для сборки использован отдельный
+чистый storage-root:
+  --root /var/lib/zarya-build-storage --runroot /run/zarya-build-run
+
+Фактические команды на builder:
+  sudo podman --root /var/lib/zarya-build-storage --runroot /run/zarya-build-run \
+    pull quay.io/fedora/fedora-kinoite@sha256:22e610c975d1b31421097e875a093a8a1366ca258bd6e6e52f6eac7d77707547
+  # база успешно загружена, image a828885deb96 (7.37 GB)
+  cd /home/zarya/zarya-build && sudo podman --root /var/lib/zarya-build-storage \
+    --runroot /run/zarya-build-run build -t 10.10.0.1:5000/zarya-os:0.1-dev.36 \
+    -f image-v36/Containerfile image-v36
+  # успех: STEP 6/6, COMMIT, image ID 3bf969d5dd75
+
+Результат сборки:
+  image ID:            3bf969d5dd7537b937d07b1c4d7df230fed5950d50079f1a85dc8bd94930ef24
+  размер:              7 888 208 877 байт
+  version (LABEL):     0.1-dev.36
+  ostree.commit:       963d98884d00ac87e0764e543bcf2e7a690545125dabc43b9e08d3d3e9b5e0b3
+  ostree.linux:        7.3.11-300.fc45.x86_64
+  слоёв:               69
+  Logs (хост):         work/vm/pull-kinoite-45-fresh.log, work/vm/build-v36-fresh.log
+
+Публикация и подпись:
+  sudo podman ... push 10.10.0.1:5000/zarya-os:0.1-dev.36
+  tag 0.1-dev.36 → 0.1-dev; push 0.1-dev
+  manifest 0.1-dev / 0.1-dev.36: sha256:c1c73acac0c88c58584ef5668912e7bd7986c55afbbcac6cb6238bbd610beb18
+  аннотации манифеста: base.digest sha256:22e610..., base.name quay.io/fedora/fedora-kinoite@sha256:22e610...,
+    org.opencontainers.image.version 45.20270101.0 (унаследована от базового образа),
+    ostree.commit 963d9888..., ostree.linux 7.3.11-300.fc45.x86_64.
+  ВАЖНО: версия Zarya для bootc/About — 0.1-dev.36 из config LABEL и /usr/lib/os-release,
+  а org.opencontainers.image.version манифеста унаследована от базы (45.20270101.0);
+  на следующей сборке стоит добавить --annotation org.opencontainers.image.version=...
+
+Legacy-подпись cosign 2.6.6:
+  COSIGN_PASSWORD='' /home/zarya/cosign2-linux-amd64 sign --key ... --upload=true \
+    --yes --tlog-upload=false --registry-referrers-mode legacy \
+    10.10.0.1:5000/zarya-os@sha256:c1c73acac0c88c58584ef5668912e7bd7986c55afbbcac6cb6238bbd610beb18
+  .sig tag  sha256-c1c73aca...sig: HTTP 200
+  cosign verify: подпись валидна, ключ zarya-cosign.pub.
+
+=== 3. Обновление установленной системы v35 → v36 ===
+До обновления (zarya-test, UEFI; доступ по SSH через временный debug-shell):
+  bootc status: booted 0.1-dev.35 (835f…), rollback 0.1-dev.34 (9a634a…);
+  /var — 18G, свободно 13G; маркер /var/home/ztest/zarya-a0105-marker на месте.
+
+  # bootc update --check
+  Update available for: docker://10.10.0.1:5000/zarya-os:0.1-dev
+    Version: 0.1-dev.36
+    Digest: sha256:c1c73acac0c88c58584ef5668912e7bd7986c55afbbcac6cb6238bbd610beb18
+  Total new layers: 69    Size: 3.8 GB
+  Removed layers:   38    Size: 2.5 GB
+  Added layers:     37    Size: 2.4 GB
+
+  Создан маркер /var/home/ztest/zarya-v36-marker (2027-01-01T14:41:06Z, ztest:ztest, 0644).
+  # bootc update
+  layers already present: 32; layers needed: 37 (2.4 GB)
+  Deploying...done (49 seconds)
+  Queued for next boot: 10.10.0.1:5000/zarya-os:0.1-dev
+    Version: 0.1-dev.36
+    Digest: sha256:c1c73acac0c88c58584ef5668912e7bd7986c55afbbcac6cb6238bbd610beb18
+
+После перезагрузки:
+  /usr/lib/os-release: NAME="Zarya OS", VERSION="0.1-dev.36",
+    PRETTY_NAME="Zarya OS 0.1-dev.36", VARIANT="Zarya OS", BUILD_ID=20270101.36
+  /etc/zarya-release: Zarya OS release 0.1-dev.36
+  zarya-about --text: Zarya OS: 0.1-dev.36; Сборка: 20270101.36;
+    Zarya Kernel: 7.3.11; Zarya Desktop: 6.8.4; Zarya Browser: 162.0.2
+  bootc status: booted 0.1-dev.36 (sha256:c1c73aca…);
+    rollback 0.1-dev.35 (sha256:835f1fbd…); staged: null; cachedUpdate 0.1-dev.36
+  /var/home/ztest/zarya-a0105-marker и zarya-v36-marker оба на месте, владелец ztest:ztest.
+  bootc-fetch-apply-updates.timer: enabled, active.
+  /var: 18G, свободно 12G.
+
+Стенд после проверки: zarya-test выключен; временный sshd отключён, root-ключ удалён;
+порядок загрузки возвращён на DVD→диск; NIC trace выключен. zarya-builder запущен,
+zarya-registry отвечает HTTPS 200. Отдельный storage-root /var/lib/zarya-build-storage
+(7.9G) оставлен для следующих сборок; основное хранилище podman не сбрасывалось.
+
+=== 4. Воспроизведение команд ===
+  # на builder (сборка в чистом storage-root):
+  sudo podman --root /var/lib/zarya-build-storage --runroot /run/zarya-build-run \
+    pull quay.io/fedora/fedora-kinoite@sha256:22e610c975d1b31421097e875a093a8a1366ca258bd6e6e52f6eac7d77707547
+  cd /home/zarya/zarya-build && sudo podman --root /var/lib/zarya-build-storage \
+    --runroot /run/zarya-build-run build -t 10.10.0.1:5000/zarya-os:0.1-dev.36 \
+    -f image-v36/Containerfile image-v36
+  sudo podman --root /var/lib/zarya-build-storage --runroot /run/zarya-build-run \
+    push 10.10.0.1:5000/zarya-os:0.1-dev.36
+  # на установленной ВМ:
+  bootc update --check
+  bootc update
+  systemctl reboot
+  bootc status
+  cat /usr/lib/os-release; cat /etc/zarya-release
+  zarya-about --text
+  # на builder (проверка подписи):
+  COSIGN_PASSWORD='' /home/zarya/cosign2-linux-amd64 verify --key /home/zarya/zarya-keys/cosign.pub \
+    --insecure-ignore-tlog=true \
+    10.10.0.1:5000/zarya-os@sha256:c1c73acac0c88c58584ef5668912e7bd7986c55afbbcac6cb6238bbd610beb18

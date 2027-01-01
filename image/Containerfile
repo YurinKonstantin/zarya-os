@@ -1,4 +1,4 @@
-FROM quay.io/fedora/fedora-kinoite@sha256:06051a006dad9010089db84295cdeac130b63cf910cf2340eaa1886dc4c4d59b
+FROM quay.io/fedora/fedora-kinoite@sha256:22e610c975d1b31421097e875a093a8a1366ca258bd6e6e52f6eac7d77707547
 
 COPY files/usr/lib/dracut/dracut.conf.d/40-zarya-live.conf /usr/lib/dracut/dracut.conf.d/40-zarya-live.conf
 RUN dnf -y install dracut-live grub2-efi-x64-cdboot grub2-common xorriso squashfs-tools isomd5sum \
@@ -9,6 +9,8 @@ RUN chmod 0755 /usr/bin/zarya-installer /usr/bin/zarya-about /usr/libexec/zarya-
  && systemctl enable zarya-firstboot.service zarya-live-installer.service bootc-fetch-apply-updates.timer \
  && systemctl mask boot.automount bootloader-update.service getty@tty1.service kmsconvt@tty1.service kmsconvt@.service \
  && systemctl mask rpm-ostree-countme.timer rpm-ostree-countme.service flatpak-add-fedora-repos.service fedora-third-party-refresh.service fedora-atomic-desktop-appstream-cache-refresh.service dnf-makecache.timer \
+ && systemctl mask systemd-resolved.service systemd-resolved-monitor.socket systemd-resolved-varlink.socket systemd-timesyncd.service \
+ && rm -f /etc/resolv.conf && cp /usr/share/zarya/resolv.conf /etc/resolv.conf \
  && systemctl disable plasma-setup.service \
  && mkdir -p /etc/containers/certs.d/10.10.0.1:5000 \
  && cp /etc/pki/containers/zarya-registry-ca.crt /etc/containers/certs.d/10.10.0.1:5000/ca.crt \
@@ -28,5 +30,5 @@ RUN chmod 0755 /usr/bin/zarya-installer /usr/bin/zarya-about /usr/libexec/zarya-
  && DRACUT_NO_XATTR=1 dracut -vf "/usr/lib/modules/$kver/initramfs.img" "$kver"
 
 LABEL org.opencontainers.image.title="Zarya OS" \
-      org.opencontainers.image.version="0.1-dev.34" \
+      org.opencontainers.image.version="0.1-dev.38" \
       org.zarya.os.stage="0.1"

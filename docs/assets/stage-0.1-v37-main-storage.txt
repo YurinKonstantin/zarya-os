@@ -1,0 +1,70 @@
+Zarya OS — этап 0.1, OQ-026 (вариант B): пересоздание основного хранилища podman
+Дата: 2027-01-01
+Решение: D-045 — согласованно пересоздать основное rootful-хранилище podman на builder,
+сохранив реестр, TLS-конфигурацию/ключи и нужные локальные образы.
+Стенд: zarya-builder (VirtualBox, 12 ГБ RAM, 4 vCPU); zarya-test в это время выключен.
+
+=== 1. Что сохранено до reset ===
+- Реестр: данные /home/zarya/registry-data, конфигурация /home/zarya/registry-tls-config.yml,
+  сертификаты и ключ /home/zarya/zarya-keys/registry-certs (вне /var/lib/containers).
+- Полный `podman inspect zarya-registry` сохранён в /home/zarya/zarya-registry-inspect.json.
+  Восстановленный контейнер: образ docker.io/library/registry:2, порт 5000:5000,
+  bind-mount /home/zarya/registry-data:/var/lib/registry, TLS-конфиг и /certs (ro),
+  restart=always.
+- Локальный installer-образ localhost/zarya-installer-env:c8 (ID b5c9212bf0a7, 4.88 GB)
+  сохранён `podman save` в /home/zarya/zarya-build/zarya-installer-env-c8.tar (4.6G).
+- Локальные образы 10.10.0.1:5000/zarya-os:0.1-dev (v34, 7.93G) и
+  quay.io/fedora/fedora-bootc:45 будут удалены reset; v34 остаётся в реестре (тег
+  0.1-dev.34), fedora-bootc:45 можно повторно получить из quay.io. Это не ВМ, не диски
+  и не ключи; сами ВМ/диски/ключи не удалялись.
+
+=== 2. Reset и восстановление ===
+  sudo podman system reset -f
+  # основное хранилище пусто; /home/zarya/registry-data, TLS-конфиг и ключи на месте
+  sudo bash /home/zarya/zarya-build/start-registry.sh
+  # скрипт: podman pull docker.io/library/registry:2; podman run -d --name zarya-registry
+  # --restart=always -p 5000:5000 -v ... (те же bind-mounts)
+Результат:
+  zarya-registry Up; curl --cacert ... https://10.10.0.1:5000/v2/ → HTTPS_CODE=200.
+  Теги реестра сохранены: 0.1-dev, 0.1-dev.34, 0.1-dev.35, 0.1-dev.36 (и позже .37).
+
+  sudo podman load -i .../zarya-installer-env-c8.tar
+  # Loaded image: localhost/zarya-installer-env:c8 (b5c9212bf0a7); tar затем удалён.
+  sudo podman pull quay.io/fedora/fedora-kinoite@sha256:22e610c9…7547
+  # база 45.20270101.0 загружена в основное хранилище: image a828885deb96, 7.37 GB.
+
+=== 3. Проверка штатной сборки в основном хранилище ===
+  cd /home/zarya/zarya-build && sudo podman build \
+    -t 10.10.0.1:5000/zarya-os:0.1-dev.37 -f image-v37/Containerfile image-v37
+  # STEP 6/6, COMMIT; image bff262d65977d560e4817a40df46baa505559a27dc3a300fe7de32687b11b308
+  # размер 7 888 252 127 байт; версия 0.1-dev.37; 69 слоёв.
+  # манифест 0.1-dev: sha256:a7224dd429b3e2c65f7c3bde2a1b905e626745213f80baf61b676a94f76aa81e
+  # legacy cosign 2.6.6 .sig выпущена и проверена.
+  Сборка выполнялась уже в основном хранилище, без --root/--runroot workaround.
+  Временный storage-root /var/lib/zarya-build-storage после успешной сборки v37
+  размонтирован (остался один mount образа) и удалён; /run/zarya-build-run удалён.
+
+=== 4. Итоговое состояние builder ===
+  Основное хранилище содержит:
+    - 10.10.0.1:5000/zarya-os:0.1-dev и :0.1-dev.37 → bff262d65977;
+    - quay.io/fedora/fedora-kinoite:<none> → a828885deb96;
+    - localhost/zarya-installer-env:c8 → b5c9212bf0a7;
+    - docker.io/library/registry:2 → 26b2eb03618e (работающий zarya-registry).
+  Свободно около 18 ГБ на /. Реестр отвечает HTTPS 200, ключи/данные/теги целы.
+  ВМ zarya-builder работает; это не меняет zarya-test и её диски.
+
+=== 5. Границы ===
+- Reset удалил локальные образы v34 и fedora-bootc:45; v34 доступен в реестре,
+  fedora-bootc:45 — из quay.io. Это ожидаемая цена восстановления штатного пути сборки.
+- OQ-026 закрыт решением D-045; отдельный storage-root больше не нужен.
+- Ключи и реестровые данные не копировались в репозиторий и не печатались.
+  Приватные ключи остаются в /home/zarya/zarya-keys/ с исходными правами.
+
+=== 6. Воспроизведение ===
+  sudo podman inspect zarya-registry    # должен показать zarya-registry:2, :5000, bind-mounts
+  sudo bash /home/zarya/zarya-build/start-registry.sh
+  curl --cacert /home/zarya/zarya-keys/registry-certs/ca.crt \
+    -o /dev/null -w '%{http_code}\n' https://10.10.0.1:5000/v2/
+  sudo podman images
+  sudo podman build -t 10.10.0.1:5000/zarya-os:0.1-dev.37 \
+    -f image-v37/Containerfile image-v37

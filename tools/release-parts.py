@@ -4,6 +4,12 @@
 GitHub limits each release asset to less than 2 GiB.  The tool writes numbered
 parts, SHA256SUMS and a small release manifest; ``join`` verifies every part
 and the final file before publishing it locally.
+
+The same manifest can record whole-ISO mirrors hosted outside GitHub (for
+example Yandex Disk): ``mirror`` adds an HTTPS link, ``verify-whole`` checks a
+downloaded whole file against the size and SHA-256 in the manifest.  The
+signature on SHA256SUMS remains the authority for the ISO hash; a mirror URL
+is only a download location and must not be trusted without that check.
 """
 
 from __future__ import annotations
@@ -12,6 +18,7 @@ import argparse
 import hashlib
 import json
 import sys
+import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -176,6 +183,87 @@ def join(args: argparse.Namespace) -> int:
     return 0
 
 
+def require_iso(manifest: dict) -> dict:
+    iso = manifest.get("iso") or {}
+    for field in ("name", "size", "sha256"):
+        if not iso.get(field):
+            raise ValueError(f"manifest iso has no {field}")
+    return iso
+
+
+def mirror(args: argparse.Namespace) -> int:
+    manifest_path = args.manifest.resolve()
+    if not manifest_path.is_file():
+        print(f"not a file: {manifest_path}", file=sys.stderr)
+        return 1
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    try:
+        iso = require_iso(manifest)
+    except ValueError as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    url = args.url.strip()
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or not parsed.netloc:
+        print("mirror URL must be an absolute https URL", file=sys.stderr)
+        return 1
+    provider = args.provider.strip()
+    label = args.label.strip() or provider
+    whole = manifest.setdefault("whole_iso", {})
+    mirrors = whole.setdefault("mirrors", [])
+    entry = next((item for item in mirrors if item.get("url") == url), None)
+    if entry is None:
+        mirrors.append(
+            {
+                "url": url,
+                "provider": provider,
+                "label": label,
+                "added_at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+    else:
+        entry["provider"] = provider
+        entry["label"] = label
+    temp = manifest_path.with_name(manifest_path.name + ".tmp")
+    temp.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    temp.replace(manifest_path)
+    print(f"mirror recorded: {url}")
+    print(f"whole ISO: {iso['name']} size={iso['size']} sha256={iso['sha256']}")
+    print("verify the downloaded file with verify-whole and signed SHA256SUMS")
+    return 0
+
+
+def verify_whole(args: argparse.Namespace) -> int:
+    manifest_path = args.manifest.resolve()
+    if not manifest_path.is_file():
+        print(f"not a file: {manifest_path}", file=sys.stderr)
+        return 1
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    try:
+        iso = require_iso(manifest)
+    except ValueError as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    path = args.file.resolve()
+    if not path.is_file():
+        print(f"not a file: {path}", file=sys.stderr)
+        return 1
+    actual_size = path.stat().st_size
+    if actual_size != iso["size"]:
+        print(f"size mismatch: {path} is {actual_size}, expected {iso['size']}", file=sys.stderr)
+        return 1
+    actual_sha = sha256_file(path)
+    if actual_sha != iso["sha256"]:
+        print(f"checksum mismatch: {path} is {actual_sha}", file=sys.stderr)
+        return 1
+    print(f"verified whole ISO: {path}")
+    print(f"sha256: {actual_sha}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -195,6 +283,20 @@ def main() -> int:
     join_parser.add_argument("manifest", type=Path)
     join_parser.add_argument("--output-dir", type=Path)
     join_parser.set_defaults(func=join)
+
+    mirror_parser = sub.add_parser("mirror", help="record a whole-ISO HTTPS mirror")
+    mirror_parser.add_argument("manifest", type=Path)
+    mirror_parser.add_argument("--url", required=True)
+    mirror_parser.add_argument("--provider", required=True)
+    mirror_parser.add_argument("--label", default="")
+    mirror_parser.set_defaults(func=mirror)
+
+    whole_parser = sub.add_parser(
+        "verify-whole", help="verify a downloaded whole ISO against the manifest"
+    )
+    whole_parser.add_argument("manifest", type=Path)
+    whole_parser.add_argument("--file", type=Path, required=True)
+    whole_parser.set_defaults(func=verify_whole)
 
     args = parser.parse_args()
     return args.func(args)

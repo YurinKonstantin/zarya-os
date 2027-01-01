@@ -1,0 +1,120 @@
+Zarya OS — этап 0.1, ссылка Яндекс Диска и кнопка цельного ISO на сайте
+Дата: 2027-01-01
+Решение: D-047 (цельный ISO на внешнем HTTPS-зеркале), вопрос OQ-027 закрыт после загрузки ISO (см. раздел 5).
+Ссылка пользователя: https://disk.yandex.ru/d/4mlFqooAyTGAWQ
+
+=== 1. Что сейчас лежит по ссылке ===
+Проверка публичным API Яндекс Диска (без авторизации):
+  GET https://cloud-api.yandex.net/v1/disk/public/resources?public_key=https%3A%2F%2Fdisk.yandex.ru%2Fd%2F4mlFqooAyTGAWQ&limit=1000
+  → HTTP 200:
+    type=dir, name="OS", path="/",
+    created="2024-01-02T12:56:14+00:00", modified="2024-01-02T12:56:14+00:00",
+    _embedded.total=0, _embedded.items=[]
+  GET .../resources/download?public_key=... (для папки)
+  → HTTP 200, method GET, href на downloader.disk.yandex.ru/zip/..., filename=OS.zip.
+То есть это публичная ПАПКА «OS», и она ПУСТА. ISO в неё пока не загружен,
+поэтому скачать цельный файл по этой ссылке сейчас нельзя. Повторная проверка
+после правок сайта (2027-01-01 ~19:34 UTC) — снова total=0, items=[].
+Проверка CORS: при Origin https://yurinkonstantin.github.io API отвечает
+Access-Control-Allow-Origin с этим Origin (и для resources, и для resources/download);
+локальный Origin http://127.0.0.1:8765 также получает свой Origin. Это позволяет
+сайту запрашивать метаданные и прямую ссылку из браузера.
+
+Ожидаемый файл alpha.1 (по локальному work/release/v0.1.0-alpha.1/release-manifest.json):
+  zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso
+  размер 4 641 431 552 байта
+  SHA-256 e2694688cb7872821fd88fd305479e51d71a47df66d62bb46e48c01cfcd485f2
+Локальная копия ISO c8 есть в work/iso-archive (в репозиторий не входит);
+Get-FileHash этой копии: size=4 641 431 552, SHA-256 e2694688…485f2 — совпал с манифестом.
+Фактическая загрузка не выполнена: нужен доступ к Яндекс Диску или загрузка
+пользователем. В синхронизируемой локальной папке C:\Users\yurin\YandexDisk
+папки OS нет; процесс YandexDisk2 запущен, свободно на C: около 7,1 ГБ.
+
+=== 2. Что изменено на сайте ===
+site/index.html:
+- в шапке добавлена ссылка «Скачать» → #download;
+- в hero: основная кнопка «Скачать ISO целиком» → публичная ссылка Яндекс Диска
+  (data-whole-iso), резервная «Релизы и части ISO» → GitHub Releases;
+- в разделе релизов добавлена панель «Цельный установочный ISO» (#download)
+  с кнопкой «Скачать ISO с Яндекс Диска», ссылкой «Контрольные суммы и части»
+  и строкой статуса #whole-iso-status (role=status, aria-live=polite);
+- добавлен скрипт (обычный JS, без внешних библиотек):
+  * GET public/resources для папки (limit=1000); ищет файл с расширением .iso
+    в корне папки, при нескольких берёт самый свежий по modified;
+  * если ISO нет: кнопки с data-whole-iso получают href="#download",
+    aria-disabled="true", класс button-disabled; статус объясняет, что файл
+    не загружен и нужно использовать части GitHub;
+  * если ISO есть: кнопки включаются, показывается имя и размер файла; клик
+    запрашивает public/resources/download?public_key=...&path=... и переходит
+    по полученному href (прямое скачивание); при ошибке открывает папку на
+    Яндекс Диске в новой вкладке;
+  * если API недоступен: кнопки ведут на папку/части, статус сообщает об ошибке.
+site/styles.css:
+- добавлены стили .whole-iso, .whole-iso__status, .whole-iso__actions,
+  .button-disabled и адаптация для ширины <=860 и <=640 px.
+
+=== 3. Проверка сайта ===
+Локальный сервер: python -m http.server 8765 --bind 127.0.0.1 --directory site.
+Headless Chrome, реальный публичный API (папка пуста):
+  - DOM: status = «На Яндекс Диске файл ISO пока не загружен. Используйте части
+    из GitHub Releases; кнопка включится после загрузки файла в папку.»
+  - оба элемента [data-whole-iso] имеют aria-disabled="true", href="#download",
+    класс button-disabled; кнопки приглушены.
+  - скриншот: work/vm/site-empty-full.png (в репозиторий не входит).
+Headless Chrome, локальная копия с mock-API (work/vm/site-test, API_URL заменён
+на http://127.0.0.1:8766/resources), в папке один ISO:
+  - resources → items содержит zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso;
+  - status = «Готово к скачиванию: zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso · 4,32 ГБ.»
+  - aria-disabled="true" отсутствует; кнопки включены;
+  - автоматический клик по кнопке: mock-сервер получил
+      resources/download?public_key=…&path=%2Fzarya-os-0.1-dev.34-anaconda-c8-x86_64.iso
+    и затем DOWNLOAD_STUB_REACHED (переход по выданному href);
+  - status после клика: «Загрузка zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso
+    начинается. Если она не началась, откройте папку на Яндекс Диске.»
+    (в логе — resources, download, DOWNLOAD_STUB_REACHED; см. work/vm/mock-yandex-site.log).
+Это проверка логики на mock; реальный файл в папке Яндекс Диска не загружался,
+поэтому фактическое скачивание ISO с Яндекс Диска ещё не подтверждено.
+Временные processes Chrome/mock/site остановлены после проверки.
+
+=== 4. Что оставалось (OQ-027) — выполнено, см. раздел 5 ===
+- Загрузить zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso в корень публичной папки OS
+  (или дать доступ/подтвердить копирование через синхронизируемую папку).
+- После загрузки проверить через API: items содержит ISO; открыть сайт и убедиться,
+  что кнопки включились, а прямая загрузка отдаёт файл с ожидаемым размером
+  и SHA-256 e2694688…485f2.
+- Добавить ссылку в release-manifest.json (whole_iso.mirrors) / заметки релиза
+  после фактической загрузки; подписанный SHA256SUMS остаётся источником SHA-256.
+- Сайт в GitHub Pages обновится после коммита и отправки изменений site/ в main
+  (workflow «Deploy Zarya OS site» срабатывает на push с изменениями в site/**).
+  Коммит и отправка в этом ходе не выполнялись.
+
+=== 5. Итоговая проверка после загрузки ISO (2027-01-01) ===
+Пользователь загрузил файл в публичную папку «OS». Повторный GET public/resources?limit=1000:
+  type=dir, name="OS", _embedded.total=1, items=[
+    {path="/zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso", type="file",
+     name="zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso",
+     created="2027-01-01T19:47:57+00:00", modified="2027-01-01T19:47:57+00:00",
+     size=4641431552, mime_type="application/x-iso9660-image",
+     sha256="e2694688cb7872821fd88fd305479e51d71a47df66d62bb46e48c01cfcd485f2",
+     md5="c0359310419b228e28bef1458082e881", media_type="diskimage",
+     antivirus_status="not-scanned"}]
+  Размер и SHA-256 совпадают с alpha.1 и локальным ISO (локальная проверка Get-FileHash: size 4 641 431 552,
+  sha256 e2694688…485f2).
+GET public/resources/download?public_key=...&path=%2Fzarya-os-0.1-dev.34-anaconda-c8-x86_64.iso:
+  href present, host downloader.disk.yandex.ru.
+Проверка выданной прямой ссылки (curl):
+  HEAD → HTTP/1.1 302 Found, Location на mds.storage.yandex.net/rdisk/...;
+  GET с Range 0-65535 (с переходом по 302) → HTTP/1.1 206 Partial Content,
+    Content-Length: 65536, Content-Range: bytes 0-65535/4641431552,
+    Content-Type: application/x-iso9660-image,
+    Content-Disposition: attachment; filename*=UTF-8''zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso.
+  Полученные 65 536 байт совпали с началом локального ISO: SHA-256
+    85BAFABF95DD5DF0B33014B3DE61EEE20C616160CA9F9FD0C2053B077F1D9A90.
+Сайт на реальной папке (python -m http.server 8765 --bind 127.0.0.1 --directory site;
+headless Chrome, virtual-time-budget=10000):
+  status = «Готово к скачиванию: zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso · 4,32 ГБ.»;
+  aria-disabled="true" отсутствует, button-disabled у кнопок нет — кнопки включены;
+  скриншот: work/vm/site-real-file.png.
+  На mock-API ранее подтверждены resources/download и переход по выданному href.
+OQ-027 закрыт; GitHub-части alpha.1 остаются резервом. Сайт на GitHub Pages обновляется
+коммитом/отправкой site/** в main.
