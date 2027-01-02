@@ -204,7 +204,7 @@ main{width:min(1220px,100%);margin:0 auto;padding:26px 28px 70px}
       <h1>Своя основа<br>и канал обновлений</h1>
       <p class="lede">Живая карта этапа: что уже подтверждено, что остаётся, какие вопросы мы решаем сейчас и что стоит за следующим решением.</p>
       <div class="hero__meta">
-        <span class="pill">Срез: <strong>2027-01-01</strong></span>
+        <span class="pill">Срез: <strong>2027-01-02</strong></span>
         <span class="pill">Текущая сборка: <strong>0.1-dev.40</strong></span>
         <span class="pill">Статус этапа: <strong>в работе</strong></span>
         <span class="pill">База: <strong>Fedora Kinoite 45.20270101.0</strong></span>
@@ -258,7 +258,7 @@ main{width:min(1220px,100%);margin:0 auto;padding:26px 28px 70px}
   <div class="panel focus-panel">
     <div>
       <h3>v40: greenboot и автоматический откат</h3>
-      <p><b>D-048</b>: в v39/v40 добавлены greenboot 0.16.7, health-check и доставка GRUB-сниппета; автоматический откат после неуспешной health-проверки подтверждён — <b>A-01-04</b> закрыт. <b>D-047 / OQ-027</b>: цельный ISO загружен и проверен. Следующий фокус — <b>A-01-09</b> (среда восстановления и сохранение данных при переустановке).</p>
+      <p><b>D-048</b>: в v39/v40 добавлены greenboot 0.16.7, health-check и доставка GRUB-сниппета; автоматический откат после неуспешной health-проверки подтверждён — <b>A-01-04</b> закрыт. <b>D-047 / OQ-027</b>: цельный ISO загружен и проверен. По <b>A-01-09</b> live-среда c8 смонтировала /var/home и сделала проверенный архив; следующий шаг — переустановка с восстановлением и отдельный recovery-носитель.</p>
     </div>
     <a class="focus-cta" href="#now">Смотреть решения <span aria-hidden="true">↓</span></a>
   </div>
@@ -271,7 +271,7 @@ main{width:min(1220px,100%);margin:0 auto;padding:26px 28px 70px}
         <li>Локальный HTTPS-реестр <b>10.10.0.1:5000</b>.</li>
         <li>Обновления <b>v34 → v35 → v36 → v37 → v38 → v39 → v40</b> прошли.</li>
         <li>Трафик bootc — только к нашему реестру.</li>
-        <li>v35 — тестовая дельта; v36 — полная; v37 — без сторонних DNS/NTP/HTTP; v38 — NTP только к MSK-IX; v39/v40 — greenboot и автоматический откат.</li>
+        <li>v35 — тестовая дельта; v36 — полная; v37 — без сторонних DNS/NTP/HTTP; v38 — NTP только к MSK-IX; v39/v40 — greenboot и автоматический откат; live-среда c8 смонтировала /var/home установленной v40 и сделала проверенный архив (A-01-09 частично).</li>
       </ul>
     </article>
     <article class="panel context">
@@ -300,7 +300,7 @@ main{width:min(1220px,100%);margin:0 auto;padding:26px 28px 70px}
     <div>
       <div class="kicker">Решения</div>
       <h2>Решения приняты</h2>
-      <p>OQ-025, OQ-026 и OQ-027 закрыты; в v39/v40 принят D-048 (greenboot и автоматический откат), A-01-04 подтверждён. Цельный ISO загружен на Яндекс Диск и проверен (D-047). Следующий фокус — A-01-09 (среда восстановления и сохранение данных при переустановке).</p>
+      <p>OQ-025, OQ-026 и OQ-027 закрыты; в v39/v40 принят D-048 (greenboot и автоматический откат), A-01-04 подтверждён. Цельный ISO загружен на Яндекс Диск и проверен (D-047). По A-01-09 live-среда c8 смонтировала /var/home и сделала проверенный архив; следующий шаг — переустановка с восстановлением и отдельный recovery-носитель.</p>
     </div>
   </div>
   <div class="now-grid" id="now-grid"></div>
@@ -378,7 +378,7 @@ main{width:min(1220px,100%);margin:0 auto;padding:26px 28px 70px}
 
 <footer class="footer">
   <div class="footer__inner">
-    <p>Источники: <a href="acceptance-checklist.md">чек-лист</a>, <a href="handoff-0.1-continuation.md">handoff 0.1</a>, <a href="open-questions.md">открытые вопросы</a>, <a href="decisions.md">решения</a>, <a href="stage-0.1-log.md">журнал</a>. Доказательства: <a href="assets/stage-0.1-v36-full-build.txt">v36</a>, <a href="assets/stage-0.1-v35-update-network.txt">v35 / pcap</a>, <a href="assets/stage-0.1-v37-no-external.txt">v37 / без внешних</a>, <a href="assets/stage-0.1-v38-ntp-and-update.txt">v38 / NTP</a>, <a href="assets/stage-0.1-v38-yandex-site.txt">Яндекс Диск / сайт</a>, <a href="assets/stage-0.1-v40-greenboot-rollback.txt">v40 / greenboot</a>, <a href="assets/stage-0.1-builder-btrfs-discard.txt">builder / discard</a>.</p>
+    <p>Источники: <a href="acceptance-checklist.md">чек-лист</a>, <a href="handoff-0.1-continuation.md">handoff 0.1</a>, <a href="open-questions.md">открытые вопросы</a>, <a href="decisions.md">решения</a>, <a href="stage-0.1-log.md">журнал</a>. Доказательства: <a href="assets/stage-0.1-v36-full-build.txt">v36</a>, <a href="assets/stage-0.1-v35-update-network.txt">v35 / pcap</a>, <a href="assets/stage-0.1-v37-no-external.txt">v37 / без внешних</a>, <a href="assets/stage-0.1-v38-ntp-and-update.txt">v38 / NTP</a>, <a href="assets/stage-0.1-v38-yandex-site.txt">Яндекс Диск / сайт</a>, <a href="assets/stage-0.1-v40-greenboot-rollback.txt">v40 / greenboot</a>, <a href="assets/stage-0.1-builder-btrfs-discard.txt">builder / discard</a>, <a href="assets/stage-0.1-v40-live-recovery.txt">live recovery</a>.</p>
     <p>Это навигационная карта, а не отчёт о приёмке. Этап 0.1 не готов без всех A-01-* и G-*.</p>
   </div>
 </footer>
@@ -439,10 +439,10 @@ const CRITERIA = [
    next:"Решение OQ-008, вторая офлайн-копия и независимая процедура восстановления.",
    links:[["key-management.md","key-management.md"],["OQ-008","open-questions.md"]]},
   {id:"A-01-09", title:"Восстановление системы", status:"partial", group:"rollback",
-   summary:"Описан и частично проверен путь: ручной rollback, переустановка с ISO, восстановление ключей; данные в /var/home при штатном обновлении и откате сохраняются; автоматический откат после неуспешной health-проверки подтверждён (A-01-04).",
-   remains:"Отдельная среда восстановления и сохранение данных при переустановке (сейчас /var/home заменяется) не сделаны.",
-   next:"Проверить сценарий повреждённой загрузки/среду восстановления и сохранение данных при переустановке; см. recovery.md.",
-   links:[["recovery.md","recovery.md"],["v40 / greenboot","assets/stage-0.1-v40-greenboot-rollback.txt"]]},
+   summary:"Описан и проверен путь: ручной rollback, переустановка с ISO, восстановление ключей; данные в /var/home при штатном обновлении и откате сохраняются; автоматический откат после неуспешной health-проверки подтверждён (A-01-04); live-среда c8 смонтировала /var/home установленной v40 и сделала проверенный архив.",
+   remains:"Отдельный recovery-носитель/режим и полная переустановка с восстановлением не проверены; автоматического сохранения /var/home при переустановке нет.",
+   next:"Повторить переустановку с восстановлением из архива; сделать штатный recovery-носитель/режим; см. recovery.md.",
+   links:[["recovery.md","recovery.md"],["live recovery","assets/stage-0.1-v40-live-recovery.txt"],["v40 / greenboot","assets/stage-0.1-v40-greenboot-rollback.txt"]]},
   {id:"A-01-10", title:"Честные обозначения и правовая информация", status:"partial", group:"identity",
    summary:"«О системе» и отдельное окно «Правовая информация» показывают Zarya-названия и upstream; Plymouth, вход и обои несут ZARYA DESKTOP.",
    remains:"HP-ноутбук всё ещё на v33; браузер Firefox 162.0.2, не ESR.",
@@ -530,7 +530,8 @@ const TIMELINE = [
   {date:"2027-01-01", title:"v38 · NTP MSK-IX и цельный ISO", text:"D-046: chrony только к 194.190.168.1 и 2001:6d0:ffd4::1; pcap v38 — 25 NTP-пакетов, 0 DNS/HTTP. D-047: Яндекс Диск как внешнее зеркало, whole_iso.mirrors, mirror/verify-whole; OQ-027 открыт.", state:"done"},
   {date:"2027-01-01", title:"OQ-027 закрыт · ISO на Яндекс Диске", text:"Пользователь загрузил zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso; API подтвердил 4 641 431 552 байта и SHA-256 e2694688…485f2. Прямая ссылка отдаёт файл, сайт показывает «Готово к скачиванию» и включает кнопку.", state:"done"},
   {date:"2027-01-01", title:"v40 · greenboot и автоматический откат", text:"D-048: greenboot 0.16.7, health-check и доставка GRUB-сниппета; тестовый deployment 0.1-dev.41-test → автоматический возврат на v40; A-01-04 подтверждён.", state:"done"},
-  {date:"следующий фокус", title:"A-01-09", text:"Отдельная среда восстановления и сохранение данных при переустановке; G-05 — проверить полностью незагружаемое обновление и итоговая приёмка.", state:"now"},
+  {date:"2027-01-02", title:"Live-среда c8: /var/home и архив", text:"ISO c8 смонтировал /dev/sda5 (btrfs, subvol home), прочитал /var/home/ztest (235 файлов), архив 570 076 байт восстановлен в clean dir в live и на хосте; маркеры совпали. A-01-09 частично.", state:"done"},
+  {date:"следующий фокус", title:"Переустановка с восстановлением", text:"Проверить полную переустановку с восстановлением /var/home; отдельный recovery-носитель/режим; G-05 — незагружаемое обновление и итоговая приёмка.", state:"now"},
   {date:"дальше", title:"A-01-03, A-01-06, A-01-07, A-01-08", text:"Production-канал и ключи, собственное LTS-ядро, Secure Boot, production-хранение ключей.", state:"next"},
   {date:"дальше", title:"A-01-14, A-01-15, A-01-02, A-01-16", text:"Zarya Update и GHCR, Zarya Reports, физический ПК и загрузочные сценарии, тема на 1920×1080 и контраст.", state:"next"},
   {date:"финиш", title:"G-01 … G-12", text:"Итоговая приёмка всех ворот; без неё этап 0.1 не закрывается.", state:"next"}

@@ -1,0 +1,87 @@
+Zarya OS — этап 0.1, A-01-09: отдельная live-среда, доступ к данным и резервная копия
+Дата: 2027-01-02
+Стенд: VirtualBox 7.2.20, zarya-test (UEFI); установленная на диск 0.1-dev.40;
+носитель c8: zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso (4 641 431 552 байта).
+Цель проверки: может ли отдельная среда (live-среда установочного ISO) смонтировать
+установленную систему, прочитать /var/home и сделать проверяемую резервную копию.
+
+=== 1. Загрузка live-среды ===
+- Текущая NVRAM тестовой ВМ сохранена в work/vm/backup/zarya-test-v40-pre-recovery.nvram;
+  файл work/vm/vbox/zarya-test/zarya-test.nvram удалён, чтобы UEFI не выбирал запись
+  установленного диска раньше DVD. boot1=dvd, boot2=disk.
+- Загружен ISO c8. Примерно через 2,5 минуты открылся Anaconda WebUI:
+  «Установка Zarya OS 0.1-dev.34» (снимок work/vm/traffic/live-c8-boot2.png).
+- Ctrl+Alt+F2 → tty2, приглашение «Zarya login:». Вход root с пустым паролем
+  (в live-образе root без пароля) дал root shell; сообщение pam_nologin о ранней
+  загрузке не помешало root-входу. Для удобства проверки в live-среде временно
+  включён sshd с тестовым ключом builder (в установленный диск не записывался).
+  Фактически live-среда: NAME="Zarya OS", VERSION="0.1-dev.34",
+  ядро 7.3.11-300.fc45.x86_64.
+
+=== 2. Разметка и доступ к установленным данным ===
+lsblk -f (live):
+  sda1 vfat EFI-SYSTEM (LABEL?, см. снимок live-lsblk.png)
+  sda2 vfat EFI-SYSTEM, UUID DA63-45BC
+  sda3 xfs root, UUID 01720195-57b3-475e-ab3a-f442f01fdf4b — старая v33
+  sda4 ext4, UUID b3d78069-3716-4cc6-b68d-150fbfde8d4d — /boot
+  sda5 btrfs anaconda_zarya, UUID 559803fa-56bb-4220-a9d5-32884c9d65d0 —
+       установленная 0.1-dev.40
+  sr0 iso9660 zaryadisk — live ISO; zram0 swap.
+Монтирование:
+  mount -o ro /dev/sda5 /mnt
+  findmnt /mnt:
+    /dev/sda5 btrfs ro,...,subvolid=5,subvol=/
+  btrfs subvolume list /mnt:
+    ID 256 ... path home
+    ID 257 ... path root
+  ls /mnt/home/ztest — данные пользователя ztest; 235 файлов, включая
+    .bash_history, .config, .cache, .local и маркеры.
+  cat /mnt/home/ztest/zarya-v37-marker → v37 marker 2027-01-01T17:14:59Z
+  cat /mnt/home/ztest/zarya-v38-marker → v38 marker 2027-01-01T18:26:10Z
+Снимок с экрана live-среды с этим выводом: [live recovery](assets/stage-0.1-v40-live-recovery.png).
+Установленный диск смонтирован только ro; данные не изменялись.
+
+=== 3. Резервная копия и проверка восстановления ===
+В live-среде (root shell / SSH):
+  tar -C /mnt/home -czf /tmp/zarya-home-backup.tar.gz ztest
+  ls -l /tmp/zarya-home-backup.tar.gz → 570 076 байт
+  sha256sum /tmp/zarya-home-backup.tar.gz →
+    daf8ff8a601731a0611bd87d595241da731a7c46d66511bb430b22dbdce70768
+Копия архива передана из live-среды на хост:
+  scp -P 2223 root@127.0.0.1:/tmp/zarya-home-backup.tar.gz \
+      work/vm/recovery-backup-20270102.tar.gz
+  SHA-256 на хосте — тот же daf8ff8a…70768; размер 570 076 байт.
+Проверка архива:
+  tar -tzf … | head — ztest/.bash_logout, ztest/.config/..., ztest/zarya-...
+  В live: tar -C /tmp/zarya-restore -xzf …; cat маркеров → оба совпали;
+  find /tmp/zarya-restore/ztest -type f | wc -l → 235.
+  На хосте: tar -xzf … -C work/vm/recovery-restore-host;
+  маркеры v37/v38 совпали; Get-ChildItem -Recurse -File | Measure → 235 файлов.
+
+=== 4. Вывод ===
+Отдельная среда (live ISO c8) может без входа в установленную систему смонтировать
+её корень, получить доступ к /var/home и сделать проверяемую резервную копию;
+архив восстанавливается в чистый каталог и сохраняет файлы и маркеры. Это закрывает
+практическую часть «среды восстановления с доступом к данным» для пути через live ISO.
+Ограничения:
+- live ISO c8 — штатный установочный носитель, а не отдельный специализированный
+  recovery-образ/пункт меню; в нём нет отдельной кнопки/скрипта «Восстановление Zarya OS»,
+  использована tty2 root-оболочка и стандартные mount/tar/sha256sum.
+- Автоматического сохранения /var/home при переустановке нет: установщик по-прежнему
+  стирает целевой диск/раздел. Проверенный путь — сначала сохранить архив на внешний
+  носитель/хост из live-среды, затем переустановить систему и восстановить архив в
+  /var/home. Полная переустановка с последующим восстановлением в этом проходе не
+  выполнялась; проверены создание архива и восстановление в чистый каталог.
+- Для production нужен отдельный носитель/режим восстановления и документированная
+  процедура резервного копирования; A-01-09 остаётся частично подтверждённым.
+
+=== 5. Текущее состояние стенда после проверки ===
+- Live-среда c8 выключена через ACPI; временный sshd и root-ключ существовали только
+  в live-среде (overlay/tmpfs) и после выключения исчезли.
+- NVRAM восстановлен из work/vm/backup/zarya-test-v40-pre-recovery.nvram; boot1=disk,
+  boot2=dvd, NIC trace off. После восстановления zarya-test загружена с диска:
+  на экране обычный экран входа Zarya OS с часами 12:40 (снимок
+  work/vm/traffic/v40-after-live.png), то есть установленная 0.1-dev.40 и её
+  загрузочные записи целы. ВМ снова выключена.
+- Данные на sda5 не изменялись: live-среда монтировала их только ro; архив был записан
+  в /tmp live-среды и на хост, не на установленный диск.
