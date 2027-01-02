@@ -1,13 +1,17 @@
 FROM quay.io/fedora/fedora-kinoite@sha256:22e610c975d1b31421097e875a093a8a1366ca258bd6e6e52f6eac7d77707547
 
 COPY files/usr/lib/dracut/dracut.conf.d/40-zarya-live.conf /usr/lib/dracut/dracut.conf.d/40-zarya-live.conf
-RUN dnf -y install dracut-live grub2-efi-x64-cdboot grub2-common xorriso squashfs-tools isomd5sum \
+RUN dnf -y install dracut-live grub2-efi-x64-cdboot grub2-common xorriso squashfs-tools isomd5sum greenboot \
  && mkdir -p /boot/efi \
  && cp -ra /usr/lib/efi/*/*/EFI /boot/efi
 COPY files/ /
 RUN chmod 0755 /usr/bin/zarya-installer /usr/bin/zarya-about /usr/libexec/zarya-firstboot /usr/libexec/zarya-live-installer \
+      /usr/libexec/zarya-greenboot-grub /etc/greenboot/check/required.d/10-zarya-required-health.sh \
+ && systemctl unmask bootloader-update.service \
  && systemctl enable zarya-firstboot.service zarya-live-installer.service bootc-fetch-apply-updates.timer \
- && systemctl mask boot.automount bootloader-update.service getty@tty1.service kmsconvt@tty1.service kmsconvt@.service \
+      bootloader-update.service greenboot-healthcheck.service greenboot-set-rollback-trigger.service \
+      zarya-greenboot-grub.service \
+ && systemctl mask boot.automount getty@tty1.service kmsconvt@tty1.service kmsconvt@.service \
  && systemctl mask rpm-ostree-countme.timer rpm-ostree-countme.service flatpak-add-fedora-repos.service fedora-third-party-refresh.service fedora-atomic-desktop-appstream-cache-refresh.service dnf-makecache.timer \
  && systemctl mask systemd-resolved.service systemd-resolved-monitor.socket systemd-resolved-varlink.socket systemd-timesyncd.service \
  && rm -f /etc/resolv.conf && cp /usr/share/zarya/resolv.conf /etc/resolv.conf \
@@ -30,5 +34,5 @@ RUN chmod 0755 /usr/bin/zarya-installer /usr/bin/zarya-about /usr/libexec/zarya-
  && DRACUT_NO_XATTR=1 dracut -vf "/usr/lib/modules/$kver/initramfs.img" "$kver"
 
 LABEL org.opencontainers.image.title="Zarya OS" \
-      org.opencontainers.image.version="0.1-dev.38" \
+      org.opencontainers.image.version="0.1-dev.40" \
       org.zarya.os.stage="0.1"

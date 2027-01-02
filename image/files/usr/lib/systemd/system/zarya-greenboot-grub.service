@@ -1,0 +1,15 @@
+[Unit]
+Description=Zarya OS: deliver greenboot GRUB boot counting
+Documentation=https://github.com/fedora-iot/greenboot-rs
+DefaultDependencies=no
+After=local-fs.target
+Before=greenboot-healthcheck.service
+ConditionPathExists=/run/ostree-booted
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/zarya-greenboot-grub
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

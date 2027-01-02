@@ -1,0 +1,162 @@
+Zarya OS — этап 0.1, greenboot (D-048) и автоматический откат после неудачной проверки
+Дата: 2027-01-01
+Стенд: VirtualBox 7.2.20, zarya-test (UEFI), zarya-builder (реестр/сборка).
+Решения: D-048 (greenboot и health-check), D-049 (отключение discard на VDI builder —
+см. отдельное доказательство stage-0.1-builder-btrfs-discard.txt).
+
+=== 1. Образы ===
+v39: ID 6292931379378dc44bd13063ac88e698eb990f74be919dc2be3829e51e221517,
+     размер 7 890 196 400 байт, 69 слоёв,
+     манифест sha256:3ec92e57caf4056941ca0e0180a4660430c7d81fee93aca377af1519c67646f7.
+v40: ID bd4d113479dee4d612113437e55e1ab99419539377c69e38c120868f85f82998,
+     размер 7 890 203 124 байта, 69 слоёв,
+     манифест sha256:c62dc44de1665d19e17955846fa016ffc6cb043de111c3f2e91444cd0f48b929.
+Оба подписаны legacy cosign 2.6.6 (`.sig`) и проверены публичным ключом.
+Тестовый образ для проверки отказа (только локальный стенд, не канал):
+     0.1-dev.41-test, ID 24058fe0c2acccd7721dabb72c97f57628dea36afa00d3b1ef359a4d1f8423c3,
+     манифест sha256:41511557e85f21970de91f444a562b2c76601ae510e6cd8bce4f4724c62bb2b0,
+     собран из 0.1-dev.40 с вшитым в образ /etc/zarya-health-test-fail.
+
+=== 2. Что изменено ===
+v39:
+- В dnf install добавлен greenboot 0.16.7 (greenboot-rs); greenboot-default-health-checks
+  НЕ установлен — его DNS/watchdog-проверки не подходят образу без внешнего DNS.
+- Добавлен обязательный health-check
+  /etc/greenboot/check/required.d/10-zarya-required-health.sh:
+    * тестовый триггер: файл /etc/zarya-health-test-fail или karg zarya.health=fail;
+      проверяет /etc/zarya-health-test-fail (в v39 сначала был /var/lib/zarya-health-test-fail,
+      в v40 перенесён в /etc, чтобы маркер откатывался вместе с deployment);
+    * /run/ostree-booted; /usr/lib/os-release; /etc/zarya-release; /etc/chrony.conf; /var/home;
+    * запись в /var/tmp; активность systemd-journald, NetworkManager, chronyd;
+    * при ошибке — exit 1, greenboot считает загрузку неудачной.
+- systemctl unmask bootloader-update.service; включены bootloader-update.service,
+  greenboot-healthcheck.service, greenboot-set-rollback-trigger.service.
+  greenboot-set-rollback-trigger привязан к ostree-finalize-staged.service (RequiredBy).
+- /etc/greenboot/greenboot.conf оставлен штатным: GREENBOOT_MAX_BOOT_ATTEMPTS=3.
+- В образе есть /usr/lib/bootupd/grub2-static/configs.d/08_greenboot.cfg (658 байт):
+  insmod increment; decrement boot_counter; при 0/-1 set default=1 и boot_counter=-1;
+  reset boot_success=0.
+v40 (дополнительно):
+- /usr/libexec/zarya-greenboot-grub и zarya-greenboot-grub.service:
+  bootupd создаёт статический grub.cfg только при установке и не перегенерирует его
+  при обновлении (проверено: bootupctl migrate-static-grub-config пишет
+  «Already using a static GRUB config»; /boot/grub2/grub.cfg mtime не менялся).
+  Поэтому, если в /boot/grub2/grub.cfg нет секции «### BEGIN 08_greenboot.cfg ###»,
+  сервис копирует 08_greenboot.cfg в /boot/grub2/zarya-greenboot.cfg и добавляет
+  в /boot/grub2/custom.cfg строку «source $prefix/zarya-greenboot.cfg».
+  grub.cfg уже подключает custom.cfg через 41_custom.cfg (после blscfg).
+  Если секция greenboot в grub.cfg есть, сервис, наоборот, удаляет нашу строку из
+  custom.cfg, чтобы не выполнять сниппет дважды.
+- /etc/zarya-health-test-fail заменяет прежний /var/lib/zarya-health-test-fail.
+
+=== 3. Проверка GRUB-сниппета ===
+На v39 после обновления с v38:
+  systemctl is-enabled bootloader-update.service → enabled; bootloader-update запустился,
+  но grub.cfg остался без boot_counter/boot_success/increment.
+Ручной тест механизма:
+  - в /boot/grub2/custom.cfg добавлена строка source $prefix/zarya-greenboot-test.cfg
+    (копия 08_greenboot.cfg);
+  - grub2-editenv /boot/grub2/grubenv set boot_counter=0 boot_success=0;
+  - перезагрузка → загружена 0.1-dev.38 вместо 0.1-dev.39 (expected rollback).
+  Это подтвердило, что greenboot-сниппет, подключённый через custom.cfg после blscfg,
+  корректно выбирает default=1. Тестовые файлы затем удалены, custom.cfg возвращён
+  к «source $prefix/zarya-boot.cfg», grubenv очищен.
+
+=== 4. Обычная загрузка v40 ===
+На v39 (booted 0.1-dev.39, rollback 0.1-dev.38):
+  bootc update --check: 0.1-dev.40, digest c62dc44d…; 2 новых слоя, 259,5 МБ.
+  bootc update: 2 слоя, deploy 30 с, staged 0.1-dev.40.
+После перезагрузки:
+  VERSION="0.1-dev.40", BUILD_ID=20270101.40.
+  zarya-greenboot-grub.service: enabled; ExecStart code=exited, status=0/SUCCESS.
+  /boot/grub2/custom.cfg:
+      source $prefix/zarya-boot.cfg
+      source $prefix/zarya-greenboot.cfg
+  /boot/grub2/zarya-greenboot.cfg совпадает с 08_greenboot.cfg (cmp → 0).
+  greenboot-healthcheck: «Zarya OS health: OK», «greenboot health-check passed»;
+    Set grubenv: boot_success=1; Clear grubenv: boot_counter.
+  boot-complete.target active; greenboot-success.target active.
+  bootc status: booted 0.1-dev.40 (c62dc44d…), rollback 0.1-dev.39 (3ec92e57…).
+История: переход v38 → v39 (без сервиса доставки) также загрузился здоровым:
+  v39 greenboot-healthcheck active/OK, но custom.cfg/grub.cfg без greenboot-сниппета.
+  Это промежуточная dev-сборка; в v40 доставка сниппета автоматизирована.
+
+=== 5. Проверка автоматического отката (новый deployment с падающим health-check) ===
+На v40 (здоровый, booted 0.1-dev.40):
+  - временный маркер /etc/zarya-health-test-fail, созданный в v40 при отладке,
+    удалён перед переключением; все тестовые маркеры в v40 отсутствуют;
+  - bootc switch 10.10.0.1:5000/zarya-os:0.1-dev.41-test:
+      1 новый слой 150 байт; deploy 28 с,
+      staged: 0.1-dev.41-test / sha256:41511557…;
+      bootc switch также обновил greenboot-trigger (см. ниже).
+  - v41-test содержит /etc/zarya-health-test-fail (вшит в образ), поэтому каждая
+    загрузка нового deployment должна провалить обязательный health-check.
+  - зелёный health-check на v40 перед переключением прошёл; /boot/grub2/custom.cfg
+    уже содержал source $prefix/zarya-greenboot.cfg.
+
+Greenboot-триггер при подготовке v41-test:
+  greenboot-set-rollback-trigger: Setting rollback trigger for deployment:
+    sha256:41511557e85f21970de91f444a562b2c76601ae510e6cd8bce4f4724c62bb2b0
+    Set grubenv: greenboot_next_deployment_id=sha256:41511557…;
+    Set grubenv: fallback=1; Rollback trigger set successfully.
+
+Последовательность загрузок (journalctl --list-boots):
+  -3  23:54:54–23:55:15  v41-test: health-check failed,
+        «Boot counter is 2, rebooting to try again»
+  -2  23:55:46–23:56:09  v41-test: health-check failed,
+        «Boot counter is 1, rebooting to try again»
+  -1  23:56:41–23:57:12  v41-test: health-check failed,
+        «Boot counter exhausted and next-deployment-id is set - initiating rollback»
+        «Greenboot will now attempt to rollback to a previous deployment.»
+        Clear grubenv: boot_counter, greenboot_next_deployment_id, greenboot_rollback_trigger
+   0  23:57:37–           v40: health-check «Zarya OS health: OK»,
+        «greenboot health-check passed», boot_success=1, boot_counter очищен.
+  Более ранний журнал: первая неудача (boot -4, 23:54:19) установила boot_counter=3;
+  затем GRUB-сниппет уменьшал счётчик на каждой загрузке.
+  Точные метки времени в ВМ могут сдвигаться из-за шага часов chrony; порядок boot ID
+  и сообщения greenboot — выше.
+
+Итог после отката:
+  VERSION="0.1-dev.40", BUILD_ID=20270101.40;
+  bootc status: booted 0.1-dev.40 (c62dc44d…), rollback 0.1-dev.41-test (41511557…),
+    bootOrder: default, rollbackQueued: false, staged: null;
+  /etc/zarya-health-test-fail в v40 отсутствует;
+  /var/home/ztest/zarya-v37-marker: «v37 marker 2027-01-01T17:14:59Z»;
+  /var/home/ztest/zarya-v38-marker: «v38 marker 2027-01-01T18:26:10Z» — маркеры целы;
+  greenboot-healthcheck active; boot-complete.target active; grubenv boot_success=1.
+  Это подтверждает автоматический возврат к предыдущему здоровому deployment и
+  сохранность /var/home при неудачной health-проверке (A-01-04).
+  G-05: ветка «неуспешная проверка» подтверждена; отдельно не воспроизводилась
+  загрузка, при которой ядро/initramfs вообще не доходят до health-check.
+
+=== 6. Ограничения и следующий шаг ===
+- greenboot-default-health-checks не установлен; собственная проверка охватывает
+  /run/ostree-booted, /var/home, /var/tmp, os-release/zarya-release/chrony.conf и
+  systemd-journald/NetworkManager/chronyd. Графическая сессия/plasmalogin в неё пока
+  не входит; отдельная среда восстановления и сохранение данных при переустановке
+  (A-01-09) не сделаны.
+- Для v39 (промежуточная сборка без zarya-greenboot-grub.service) автоматическая
+  доставка GRUB-сниппета на уже установленные системы не выполнена; в v40 сервис
+  добавлен. Первая загрузка обновления с v38 на v39 не имела GRUB boot counting,
+  но health-check v39 работал.
+- Тестовый образ 0.1-dev.41-test и его подпись оставлены для доказательства/повтора;
+  канал 0.1-dev указывает на v40. Маркер /etc/zarya-health-test-fail — внутренний
+  тестовый триггер; в обычной системе его нет.
+
+=== 7. Воспроизведение ===
+  # builder:
+  dnf -y install greenboot  (в Containerfile)
+  systemctl unmask bootloader-update.service
+  systemctl enable bootloader-update.service greenboot-healthcheck.service \
+    greenboot-set-rollback-trigger.service zarya-greenboot-grub.service
+  bootc update; systemctl reboot   # на VМ с установленной v39
+  # проверить:
+  bootc status --format yaml | grep -E 'version:|imageDigest|rollback'
+  systemctl is-active greenboot-healthcheck.service boot-complete.target
+  journalctl -u greenboot-healthcheck.service -b
+  cat /boot/grub2/custom.cfg; cmp /boot/grub2/zarya-greenboot.cfg \
+    /usr/lib/bootupd/grub2-static/configs.d/08_greenboot.cfg
+  # тест отказа (только на новой тестовой ВМ):
+  touch /etc/zarya-health-test-fail   # или собрать тестовый образ с этим файлом
+  systemctl reboot
+  # после 3 неудачных повторов проверить версию, bootc status, /var/home и журнал.

@@ -1,0 +1,73 @@
+Zarya OS — этап 0.1, инцидент builder: Btrfs read-only и DISCARD в VirtualBox (D-049)
+Дата: 2027-01-01
+Стенд: zarya-builder (VirtualBox, Fedora Cloud 45), VDI work/vm/builder.vdi (D:),
+       реестр zarya-registry, основное rootful-хранилище podman.
+
+=== 1. Симптом ===
+Во время подготовки v39/v40 builder стал отвечать:
+  /dev/sda3 / btrfs ro,seclabel,relatime,compress=zstd:1,ssd,discard=async,...
+  «read-only file system» на /var/lib/containers/storage/storage.lock;
+  /usr/bin/dmesg, /usr/bin/journalctl, /usr/sbin/btrfs, /usr/bin/du — Input/output error;
+  чтение части файлов ключей через scp давало нулевые файлы/ошибки.
+При этом SSH и простые команды работали; df показывал ~18 ГБ свободно.
+
+=== 2. Что показал лог VirtualBox ===
+work/vm/vbox/zarya-builder/Logs/VBox.log:
+  - AHCI#0: Port 0 reset (повторяется примерно каждые 30 с, начиная с uptime 05:56:01);
+  - VD#0: Cancelling all active requests; в очереди — DISCARD State=ACTIVE/CANCELED;
+  - других ошибок VDI (VERR/… ) в хвосте журнала не найдено.
+Это указывает на зависшие DISCARD-запросы и сбросы AHCI-порта, после которых Btrfs
+перешёл в read-only и часть страниц перестала читаться.
+
+=== 3. Действия ===
+- Перед перезагрузкой скопированы (насколько читались) /home/zarya/zarya-keys,
+  registry-tls-config.yml, start-registry.sh, исходники image-v38. Часть TLS-ключей
+  тогда прочиталась нулевой; после перезагрузки ключи прочитаны повторно и сохранены
+  полностью (cosign.key/pub, signing-config-local.json, ca.crt/ca.key, registry.crt/
+  registry.csr/registry.key, san.cnf).
+- Штатный `systemctl poweroff` не сработал (часть systemd/units не читалась), VM
+  зависла в состоянии stopping. Процесс VBoxHeadless builder (PID 24568) остановлен
+  после исчерпания ожидания; VM перешла в aborted.
+- `VBoxManage storageattach zarya-builder --storagectl SATA --port 0 --device 0 \
+   --type hdd --medium D:\source\ZaryaOS\work\vm\builder.vdi --discard off`
+  (VMState aborted; SATA-discard-0-0=off).
+- `VBoxManage startvm zarya-builder --type headless`; SSH ready через ~15 с.
+
+=== 4. Проверка после перезагрузки ===
+  /dev/sda3 / btrfs rw,seclabel,relatime,compress=zstd:1,ssd,space_cache=v2,...
+  (mount без discard=async)
+  sudo btrfs device stats /:
+    write_io_errs 0; read_io_errs 0; flush_io_errs 0;
+    corruption_errs 0; generation_errs 0.
+  sudo btrfs scrub status /: no stats available; Error summary: no errors found
+    (scrub не запускался, статистики нет; ошибок на устройстве нет).
+  dmesg | grep -iE 'btrfs|I/O error|ata|sda' — пусто.
+  Ключи: полный набор на месте (включая ca.key 3272, registry.key 3268 байт).
+  podman images: zarya-os:0.1-dev/.38 (v38), .37, fedora-kinoite base,
+    installer-env c8, registry:2 — на месте.
+  sudo podman start zarya-registry; curl --cacert … https://10.10.0.1:5000/v2/ → 200.
+  После восстановления ключи заново скопированы в work/vm/builder-backup-20270101/zarya-keys
+    (в репозиторий не входит; work/ в .gitignore).
+  Временные локальные копии/файлы с нулевыми ключами заменены успешной копией.
+
+=== 5. Решение D-049 и последствия ===
+- Для builder VDI отключён VirtualBox discard (SATA port 0, device 0).
+- Root Btrfs снова монтируется rw, ошибок устройства нет; podman/реестр работают,
+  образы и ключи не потеряны. VDI/диски/ключи не пересоздавались.
+- Сборки v39/v40 после восстановления прошли; реестр отвечает HTTPS 200.
+- Рекомендация: не включать discard на builder VDI без необходимости; при повторном
+  чтении ошибок — не монтировать rw принудительно, а снять VM и проверить лог.
+  Резервные копии ключей и registry-data должны поддерживаться вне builder.
+- Отдельная копия registry-data в этом инциденте не делалась; сохранены ключи,
+  конфиги и образы в основном хранилище. Для production нужен внешний бэкап.
+
+=== 6. Повторное зависание SSH после простоя (2027-01-02) ===
+После примерно 12 часов простоя builder VM оставалась в состоянии running (на
+консоли — обычный login prompt), но SSH-порт 127.0.0.1:2222 принимал TCP-соединение
+и не отдавал SSH-баннер; команды через SSH зависали. Причина не установлена.
+Выполнены `VBoxManage controlvm zarya-builder acpipowerbutton` и ожидание poweroff
+(успешно), затем `VBoxManage startvm zarya-builder --type headless`. SSH стал
+доступен через 15 с; root Btrfs снова rw, `/proc/mounts` без discard=async,
+`zarya-registry` запущен, HTTPS 200. Данных/образов/ключей не потеряно.
+Временный тестовый образ 0.1-dev.41-test остаётся в локальном реестре (не канал).
+

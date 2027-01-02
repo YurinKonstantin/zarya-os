@@ -1,0 +1,65 @@
+#!/usr/bin/bash
+# Zarya OS: deliver greenboot boot counting to installations created before
+# greenboot was added. bootupd generates the static grub.cfg only at install
+# time; it does not regenerate it on an image update. When grub.cfg has no
+# greenboot section, source the same snippet through custom.cfg, which
+# grub.cfg already includes via 41_custom.cfg.
+set -euo pipefail
+
+grub_cfg=/boot/grub2/grub.cfg
+custom_cfg=/boot/grub2/custom.cfg
+snippet=/boot/grub2/zarya-greenboot.cfg
+source_snippet=/usr/lib/bootupd/grub2-static/configs.d/08_greenboot.cfg
+line='source $prefix/zarya-greenboot.cfg'
+
+[ -f "$grub_cfg" ] || exit 0
+[ -f "$source_snippet" ] || exit 0
+
+have_static=0
+if grep -q '### BEGIN 08_greenboot.cfg ###' "$grub_cfg"; then
+    have_static=1
+fi
+
+line_present=0
+if [ -f "$custom_cfg" ] && grep -qxF "$line" "$custom_cfg"; then
+    line_present=1
+fi
+
+if [ "$have_static" -eq 1 ] && [ "$line_present" -eq 0 ]; then
+    exit 0
+fi
+if [ "$have_static" -eq 0 ] && [ "$line_present" -eq 1 ] && [ -f "$snippet" ]; then
+    exit 0
+fi
+
+boot_was_ro=0
+if findmnt -no OPTIONS /boot | cut -d, -f1 | grep -qx 'ro'; then
+    mount -o remount,rw /boot
+    boot_was_ro=1
+fi
+trap 'if [ "$boot_was_ro" -eq 1 ]; then sync; mount -o remount,ro /boot || true; fi' EXIT
+
+if [ -f "$custom_cfg" ]; then
+    cp -f "$custom_cfg" "${custom_cfg}.zarya-bak"
+fi
+
+if [ "$have_static" -eq 1 ]; then
+    # A regenerated static grub.cfg now owns the snippet; avoid running it twice.
+    tmp="$(mktemp /boot/grub2/custom.cfg.XXXXXX)"
+    grep -vxF "$line" "$custom_cfg" > "$tmp" || true
+    mv -f "$tmp" "$custom_cfg"
+    rm -f "$snippet" "${custom_cfg}.zarya-bak"
+else
+    cp -f "$source_snippet" "$snippet"
+    if [ ! -f "$custom_cfg" ]; then
+        : > "$custom_cfg"
+    fi
+    if ! grep -qxF "$line" "$custom_cfg"; then
+        if [ -s "$custom_cfg" ] && [ -n "$(tail -c 1 "$custom_cfg")" ]; then
+            printf '\n' >> "$custom_cfg"
+        fi
+        printf '%s\n' "$line" >> "$custom_cfg"
+    fi
+fi
+
+sync
