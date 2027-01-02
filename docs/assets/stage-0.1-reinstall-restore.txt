@@ -1,0 +1,135 @@
+Zarya OS — этап 0.1, A-01-09: полная переустановка и восстановление /var/home
+Дата: 2027-01-02
+Стенд: VirtualBox 7.2.20, UEFI; отдельная ВМ zarya-reinstall-test, новый диск 28 GiB.
+Цель проверки: установить Zarya OS с чистого диска установочным ISO c8, затем
+восстановить пользовательские данные из проверенного архива, сделанного с
+установленной 0.1-dev.40. Основной стенд zarya-test не изменялся.
+
+=== 1. Исходные данные ===
+- Носитель: zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso (4 641 431 552 байта).
+- В образе c8 — локальный payload 10.10.0.1:5000/zarya-os:0.1-dev (v34, ID
+  33091618435d); реестр zarya-builder во время проверки доступен по HTTPS.
+- Архив с данными пользователя ztest, снятый с установленной v40 (см.
+  stage-0.1-v40-live-recovery.txt):
+  work/vm/recovery-backup-20270102.tar.gz — 570 076 байт,
+  SHA-256 daf8ff8a601731a0611bd87d595241da731a7c46d66511bb430b22dbdce70768.
+  В нём 235 файлов и маркеры zarya-v37-marker, zarya-v38-marker.
+- ВМ zarya-reinstall-test: 8 GiB RAM, 4 CPU, EFI, SATA0 — новый пустой VDI
+  work/vm/reinstall-test.vdi (28 GiB), SATA1 — ISO c8; NIC1 NAT с пробросом
+  127.0.0.1:2224 → 22, NIC2 intnet zarya-net (доступ к реестру).
+
+=== 2. Установка на чистый диск ===
+В live-среде c8 (tty2, root) установщик image/files/usr/bin/zarya-installer и
+публичный ключ builder скопированы в /tmp. Запуск:
+  printf '<пароль>\n' | ZARYA_INSTALL_NATIVE=1 \
+    ZARYA_INSTALL_IMAGE=10.10.0.1:5000/zarya-os:0.1-dev \
+    /tmp/zarya-installer --target /dev/sda --username ztest \
+    --hostname zarya-test --password-stdin --ssh-key /tmp/root.pub --yes
+Пароль передавался через stdin и в доказательство не записан.
+Ключевые строки вывода (полный лог: work/vm/reinstall-install.log):
+  [zarya-installer] installing the Zarya OS image embedded in the install media
+  Creating root filesystem (xfs) on device /dev/sda3 (size=29.5 GB)
+  Creating ESP filesystem
+  Initializing ostree layout
+  layers already present: 0; layers needed: 69 (7.9 GB)
+  Bootloader: grub
+  Installing bootloader via bootupd
+  Added 01_users.cfg
+  Added 10_blscfg.cfg
+  Added 14_menu_show_once.cfg
+  Added 30_uefi-firmware.cfg
+  Added 41_custom.cfg
+  Installed: grub.cfg
+  Installed: bootuuid.cfg
+  Installed: "EFI/fedora/grub.cfg"
+  Installed: "EFI/fedora/bootuuid.cfg"
+  Installation complete!
+  [zarya-installer] installation complete; the account will be created on first boot
+Разметка нового диска:
+  /dev/sda1  1 MiB    BIOS boot
+  /dev/sda2  512 MiB  EFI System (vfat), UUID A88E-D049
+  /dev/sda3  27.5 GiB Linux root (x86-64), XFS, UUID
+                      e3780672-d3b1-4e46-bc67-ec55ad85ab35
+
+=== 3. UEFI-запись ===
+После установки NVRAM новой ВМ не содержала записи Zarya OS; UEFI загружал DVD
+раньше диска, потому что порядок по умолчанию был UiApp, CD-ROM, жёсткий диск.
+Из live-среды c8 запись создана вручную:
+  mount -o ro /dev/sda2 /mnt/esp
+  ls /mnt/esp/EFI/fedora
+    shimx64.efi, grubx64.efi, grub.cfg, bootuuid.cfg, mmx64.efi, ...
+  efibootmgr -c -d /dev/sda -p 2 -L 'Zarya OS' \
+    -l '\EFI\fedora\shimx64.efi'
+Результат:
+  Boot0003* Zarya OS  HD(2,GPT,f4d439a5-ae2b-4a13-9170-dd01398f5856,0x1000,0x100000)/\EFI\fedora\shimx64.efi
+  BootOrder: 0003,0000,0001,0002
+Повторная команда efibootmgr -o не потребовалась (efibootmgr -c уже поставил
+новую запись первой). Нюанс: установщик сам UEFI-запись в NVRAM новой ВМ не
+создал — это ограничение установщика, зафиксировано в recovery.md.
+
+=== 4. Первый запуск с установленного диска ===
+После выключения live-среды ВМ запущена с boot1=disk, boot2=dvd; NVRAM
+сохранена в work/vm/backup/zarya-reinstall-test-postinstall.nvram.
+Экран входа Zarya OS (10:23, 2 января 2027) — снимок
+stage-0.1-reinstall-login.png.
+Проверка по SSH (временный тестовый root-ключ; использован только для
+доказательства и остаётся в этой тестовой ВМ):
+  NAME="Zarya OS"
+  VERSION="0.1-dev.34"
+  id ztest
+    uid=1000(ztest) gid=1000(ztest) groups=1000(ztest),10(wheel)
+  /var/home/ztest     каталог создан, владелец ztest:ztest
+    .bash_logout, .bash_profile, .bashrc — скелет из 3 файлов
+  lsblk: sda1, sda2 vfat, sda3 xfs; sr0 — подключённый ISO (не загрузочный)
+  findmnt -no SOURCE,FSTYPE,OPTIONS /
+    composefs overlay ro,... (установленная система, не live overlay)
+  bootc status:
+    image: 10.10.0.1:5000/zarya-os:0.1-dev
+    booted: image 10.10.0.1:5000/zarya-os:0.1-dev
+  hostnamectl --static: zarya-test
+  systemctl is-active sshd: active
+То есть firstboot отработал: пользователь ztest UID 1000 создан, установленная
+система загружена с диска.
+
+=== 5. Восстановление /var/home ===
+Архив скопирован на ВМ в /tmp/recovery-backup-20270102.tar.gz; SHA-256 на ВМ
+совпал: daf8ff8a601731a0611bd87d595241da731a7c46d66511bb430b22dbdce70768.
+Восстановление:
+  tar --numeric-owner -C /var/home -xzf /tmp/recovery-backup-20270102.tar.gz
+Результат (полный лог: work/vm/reinstall-restore.log):
+  extract_rc=0
+  маркеры:
+    v37 marker 2027-01-01T17:14:59Z
+    v38 marker 2027-01-01T18:26:10Z
+  find /var/home/ztest -type f | wc -l  → 235
+  find /var/home/ztest \( ! -user 1000 -o ! -group 1000 \) | wc -l → 0
+  tar --numeric-owner -dzf /tmp/recovery-backup-20270102.tar.gz -C /var/home
+    вывод пуст (различий с архивом нет)
+  списки файлов архива и восстановленного каталога — по 235 строк, diff пуст
+Дополнительно под пользователем ztest:
+  su - ztest -c 'cat ~/zarya-v37-marker ~/zarya-v38-marker; test -r ~/.config && echo CONFIG_READABLE'
+    v37 marker 2027-01-01T17:14:59Z
+    v38 marker 2027-01-01T18:26:10Z
+    CONFIG_READABLE
+До восстановления было 3 файла скелета; после — 235 файлов; списки имён
+совпали, значит лишних файлов не осталось.
+
+=== 6. Вывод и ограничения ===
+Путь «установка с чистого носителя → firstboot → восстановление /var/home из
+резервной копии» проверен на отдельной ВМ: данные (235 файлов, маркеры v37/v38,
+владение 1000:1000) восстановлены полностью и доступны пользователю ztest.
+Данные при штатном обновлении/откате сохраняются (см. recovery.md).
+Ограничения:
+- отдельного специализированного recovery-носителя/пункта меню и скрипта
+  резервного копирования нет; используется live-среда установочного ISO c8,
+  штатные mount/tar/sha256sum и tty2 root-оболочка;
+- автоматического сохранения /var/home при переустановке нет: копия должна быть
+  сделана заранее;
+- установщик не создал UEFI-запись Zarya OS в NVRAM новой ВМ; на реальном ПК
+  это требует проверки и, вероятно, автоматизации;
+- проверка только на VirtualBox/UEFI; физический ПК и USB-носитель не проверялись.
+
+=== 7. Состояние стенда ===
+zarya-reinstall-test после сбора доказательств выключена и удалена (временная
+ВМ и VDI). zarya-builder остаётся запущенным. zarya-test (v40) не изменялась,
+выключена, boot1=disk, boot2=dvd, NVRAM восстановлена ранее.
