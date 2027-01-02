@@ -141,12 +141,19 @@ mapfile -t roots < <(lsblk -nrpo NAME,FSTYPE "$target" | awk '$2 == "xfs" { prin
 
 own_mnt=0
 mnt=""
+boot_esp_mnt=""
 cleanup() {
     if [ "$own_mnt" -eq 1 ]; then
         if mountpoint -q "$mnt"; then
             umount "$mnt" || true
         fi
         rmdir "$mnt" 2>/dev/null || true
+    fi
+    if [ -n "$boot_esp_mnt" ] && mountpoint -q "$boot_esp_mnt"; then
+        umount "$boot_esp_mnt" 2>/dev/null || true
+    fi
+    if [ -n "$boot_esp_mnt" ]; then
+        rmdir "$boot_esp_mnt" 2>/dev/null || true
     fi
 }
 trap cleanup EXIT
@@ -186,6 +193,126 @@ config="$vardir/lib/zarya/firstboot.env"
     printf "ZARYA_FIRSTBOOT_PASSWORD_HASH='%s'\n" "$password_hash"
 } > "$config"
 chmod 600 "$config"
+
+# Register the installed system in UEFI. bootc/bootupd write the loader to the
+# ESP, but on a fresh VM they do not necessarily add a UEFI boot variable or
+# put it ahead of the installation DVD. A missing efibootmgr or a non-UEFI boot
+# must not fail the installation: the boot entry is best-effort and logged.
+register_uefi_boot_entry() {
+    local log_file="$vardir/log/zarya-installer-boot.log"
+    local before after target_line target_num order rest new_order
+    local dev fstype esp_dev loader partnum partuuid
+    local partpath
+
+    mkdir -p "$vardir/log"
+    _note() {
+        printf '[zarya-installer] UEFI: %s\n' "$*" | tee -a "$log_file"
+    }
+
+    if [ ! -d /sys/firmware/efi ]; then
+        _note "system is not booted in UEFI mode; boot entry not created"
+        return 0
+    fi
+    if ! command -v efibootmgr >/dev/null 2>&1; then
+        _note "efibootmgr is not available; boot entry not created"
+        return 0
+    fi
+
+    boot_esp_mnt="/run/zarya-installer-esp"
+    mkdir -p "$boot_esp_mnt"
+    esp_dev=''
+    loader=''
+    while read -r dev fstype; do
+        [ "$fstype" = "vfat" ] || continue
+        if mount -o ro "$dev" "$boot_esp_mnt" 2>/dev/null; then
+            if [ -f "$boot_esp_mnt/EFI/fedora/shimx64.efi" ]; then
+                loader='\EFI\fedora\shimx64.efi'
+            elif [ -f "$boot_esp_mnt/EFI/fedora/grubx64.efi" ]; then
+                loader='\EFI\fedora\grubx64.efi'
+            fi
+            if [ -n "$loader" ]; then
+                esp_dev="$dev"
+                break
+            fi
+            umount "$boot_esp_mnt" 2>/dev/null || true
+        fi
+    done < <(lsblk -nrpo NAME,FSTYPE "$target" | awk '$2 == "vfat" { print $1, $2 }')
+
+    if [ -z "$loader" ] || [ -z "$esp_dev" ]; then
+        umount "$boot_esp_mnt" 2>/dev/null || true
+        rmdir "$boot_esp_mnt" 2>/dev/null || true
+        boot_esp_mnt=''
+        _note "no EFI/fedora shim or grub on the target ESP; boot entry not created"
+        return 0
+    fi
+
+    partpath="/sys/class/block/$(basename "$esp_dev")/partition"
+    partnum="$(cat "$partpath" 2>/dev/null || true)"
+    partuuid="$(lsblk -no PARTUUID "$esp_dev" 2>/dev/null | head -n 1 | tr -d ' ' || true)"
+    if [ -z "$partnum" ] || [ -z "$partuuid" ]; then
+        _note "cannot determine partition number or PARTUUID of $esp_dev; boot entry not created"
+        return 0
+    fi
+    _note "target ESP: $esp_dev (partition $partnum, PARTUUID $partuuid), loader $loader"
+
+    before="$(efibootmgr -v 2>/dev/null || true)"
+    if [ -z "$before" ]; then
+        _note "efibootmgr -v returned nothing; boot entry not created"
+        return 0
+    fi
+    target_line="$(printf '%s\n' "$before" \
+        | grep -i -F "$partuuid" \
+        | grep -E '^Boot[0-9A-Fa-f]{4}' \
+        | grep -i -E 'EFI.fedora.(shimx64|grubx64|grub)' \
+        | head -n 1 || true)"
+
+    if [ -z "$target_line" ]; then
+        _note "creating Zarya OS boot entry for $loader"
+        efibootmgr -c -d "$target" -p "$partnum" -L "Zarya OS" -l "$loader" \
+            >>"$log_file" 2>&1 || true
+        after="$(efibootmgr -v 2>/dev/null || true)"
+        target_line="$(printf '%s\n' "$after" \
+            | grep -i -F "$partuuid" \
+            | grep -E '^Boot[0-9A-Fa-f]{4}' \
+            | grep -i -E 'EFI.fedora.(shimx64|grubx64|grub)' \
+            | head -n 1 || true)"
+    fi
+
+    if [ -z "$target_line" ]; then
+        _note "failed to find or create a Zarya OS boot entry; BootOrder left unchanged"
+        return 0
+    fi
+    target_num="${target_line:4:4}"
+
+    order="$(efibootmgr 2>/dev/null | sed -n 's/^BootOrder:[[:space:]]*//p' \
+        | head -n 1 | tr -d ' \r' || true)"
+    rest="$(printf '%s' "$order" | tr ',' '\n' | grep -v -i -x "$target_num" \
+        | grep -v '^$' | tr '\n' ',' | sed 's/,$//' || true)"
+    new_order="$target_num"
+    if [ -n "$rest" ]; then
+        new_order="$target_num,$rest"
+    fi
+    if efibootmgr -o "$new_order" >/dev/null 2>&1; then
+        _note "BootOrder set to $new_order"
+    else
+        _note "failed to set BootOrder to $new_order"
+    fi
+    if efibootmgr -n "$target_num" >/dev/null 2>&1; then
+        _note "BootNext set to $target_num"
+    else
+        _note "failed to set BootNext to $target_num"
+    fi
+    _note "boot entry Boot$target_num is ready"
+
+    if mountpoint -q "$boot_esp_mnt"; then
+        umount "$boot_esp_mnt" 2>/dev/null || true
+    fi
+    rmdir "$boot_esp_mnt" 2>/dev/null || true
+    boot_esp_mnt=''
+    return 0
+}
+
+register_uefi_boot_entry
 cleanup
 trap - EXIT
 

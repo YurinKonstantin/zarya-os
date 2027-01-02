@@ -205,7 +205,7 @@ main{width:min(1220px,100%);margin:0 auto;padding:26px 28px 70px}
       <p class="lede">Живая карта этапа: что уже подтверждено, что остаётся, какие вопросы мы решаем сейчас и что стоит за следующим решением.</p>
       <div class="hero__meta">
         <span class="pill">Срез: <strong>2027-01-02</strong></span>
-        <span class="pill">Текущая сборка: <strong>0.1-dev.40</strong></span>
+        <span class="pill">Текущая сборка: <strong>0.1-dev.41</strong></span>
         <span class="pill">Статус этапа: <strong>в работе</strong></span>
         <span class="pill">База: <strong>Fedora Kinoite 45.20270101.0</strong></span>
       </div>
@@ -232,7 +232,7 @@ main{width:min(1220px,100%);margin:0 auto;padding:26px 28px 70px}
     <div>
       <div class="kicker">Пульс</div>
       <h2>Где мы сейчас</h2>
-      <p>Этап 0.1 не закрыт. A-01-04, A-01-05 и A-01-09 закрыты, OQ-024–OQ-027 закрыты 2027-01-01; текущая dev-сборка — 0.1-dev.40 (greenboot и автоматический откат, D-048).</p>
+      <p>Этап 0.1 не закрыт. A-01-04, A-01-05 и A-01-09 закрыты, OQ-024–OQ-027 закрыты 2027-01-01; текущая dev-сборка — 0.1-dev.41 (инструменты восстановления и автоматическая UEFI-запись, D-050).</p>
     </div>
   </div>
   <div class="dashboard">
@@ -251,14 +251,14 @@ main{width:min(1220px,100%);margin:0 auto;padding:26px 28px 70px}
       <article class="panel kpi good"><span class="kpi__label">A-01 подтверждено</span><span class="kpi__value">7/16</span><span class="kpi__note">A-01-01, 04, 05, 09, 11, 12, 13</span></article>
       <article class="panel kpi now"><span class="kpi__label">Открытых вопросов</span><span class="kpi__value">13</span><span class="kpi__note">OQ-027 закрыт: цельный ISO загружен</span></article>
       <article class="panel kpi warn"><span class="kpi__label">Ворот G-*</span><span class="kpi__value">11+1</span><span class="kpi__note">ждут подтверждения · G-04 н/п</span></article>
-      <article class="panel kpi"><span class="kpi__label">Текущая dev-сборка</span><span class="kpi__value" style="font-size:22px">0.1-dev.40</span><span class="kpi__note">полная сборка · подписана</span></article>
+      <article class="panel kpi"><span class="kpi__label">Текущая dev-сборка</span><span class="kpi__value" style="font-size:22px">0.1-dev.41</span><span class="kpi__note">полная сборка · подписана</span></article>
     </div>
   </div>
 
   <div class="panel focus-panel">
     <div>
-      <h3>A-01-09: переустановка и восстановление</h3>
-      <p><b>D-048</b>: в v39/v40 добавлены greenboot 0.16.7, health-check и доставка GRUB-сниппета; автоматический откат после неуспешной health-проверки подтверждён — <b>A-01-04</b> закрыт. <b>D-047 / OQ-027</b>: цельный ISO загружен и проверен. По <b>A-01-09</b> live-среда c8 сделала архив /var/home, затем на отдельной ВМ выполнена полная переустановка v34 и восстановление 235 файлов — критерий закрыт; остаются отдельный recovery-носитель, скрипт резервного копирования и автоматизация UEFI-записи.</p>
+      <h3>v41: восстановление и UEFI-запись</h3>
+      <p><b>D-050</b>: в v41 добавлены /usr/bin/zarya-backup и /usr/bin/zarya-restore, установщик сам создаёт UEFI-запись Zarya OS и ставит её первой. Проверено на отдельной ВМ: переустановка v34, восстановление 235 файлов, автоматическая загрузка с Boot0003, обновление v34 → v41. Остаются отдельный recovery-носитель (в live-ISO c8 новых команд пока нет) и графический установщик.</p>
     </div>
     <a class="focus-cta" href="#now">Смотреть решения <span aria-hidden="true">↓</span></a>
   </div>
@@ -266,21 +266,21 @@ main{width:min(1220px,100%);margin:0 auto;padding:26px 28px 70px}
   <div class="context-grid">
     <article class="panel context">
       <span class="tagline">Канал обновлений</span>
-      <h3>Проверено на v40</h3>
+      <h3>Проверено на v41</h3>
       <ul>
         <li>Локальный HTTPS-реестр <b>10.10.0.1:5000</b>.</li>
-        <li>Обновления <b>v34 → v35 → v36 → v37 → v38 → v39 → v40</b> прошли.</li>
+        <li>Обновления <b>v34 → v35 → … → v40</b> прошли; <b>v34 → v41</b> проверено на отдельной ВМ.</li>
         <li>Трафик bootc — только к нашему реестру.</li>
-        <li>v35 — тестовая дельта; v36 — полная; v37 — без сторонних DNS/NTP/HTTP; v38 — NTP только к MSK-IX; v39/v40 — greenboot и автоматический откат; live-среда c8 смонтировала /var/home установленной v40, сделала проверенный архив, затем на отдельной ВМ выполнена полная переустановка v34 с восстановлением 235 файлов (A-01-09 закрыт).</li>
+        <li>v35 — тестовая дельта; v36 — полная; v37 — без сторонних DNS/NTP/HTTP; v38 — NTP только к MSK-IX; v39/v40 — greenboot и автоматический откат; live-среда c8 смонтировала /var/home установленной v40, сделала проверенный архив, затем на отдельной ВМ выполнена полная переустановка v34 с восстановлением 235 файлов (A-01-09 закрыт); v41 — zarya-backup/zarya-restore, автосоздание UEFI-записи установщиком.</li>
       </ul>
     </article>
     <article class="panel context">
       <span class="tagline">Стенд</span>
       <h3>VirtualBox</h3>
       <ul>
-        <li><b>zarya-test</b>: выключена; установлена v40, rollback v39 (после теста также 0.1-dev.41-test); порядок disk→dvd, NVRAM восстановлена.</li> <li><b>zarya-reinstall-test</b>: временная ВМ после проверки A-01-09 выключена и удалена.</li>
+        <li><b>zarya-test</b>: выключена; установлена v40, rollback v39 (после теста также 0.1-dev.41-test); порядок disk→dvd, NVRAM восстановлена.</li> <li><b>zarya-reinstall-test</b> и <b>zarya-recovery-test</b>: временные ВМ после проверок выключены и удалены.</li>
         <li><b>zarya-builder</b>: запущен; реестр отвечает HTTPS 200.</li>
-        <li>Основное хранилище podman здорово (D-045); v40 собран в нём; реестр HTTPS 200; на builder VDI отключён discard (D-049).</li>
+        <li>Основное хранилище podman здорово (D-045); v40 и v41 собраны в нём; реестр HTTPS 200; на builder VDI отключён discard (D-049).</li>
       </ul>
     </article>
     <article class="panel context">
@@ -289,7 +289,7 @@ main{width:min(1220px,100%);margin:0 auto;padding:26px 28px 70px}
       <ul>
         <li>Репозиторий публичный, GitHub Pages опубликованы.</li>
         <li>Первый alpha-релиз — <b>v0.1.0-alpha.1</b> (ISO c8, v34).</li>
-        <li>Последняя dev-сборка v40 в публичный релиз пока не оформлялась; цельный ISO alpha.1 загружен на Яндекс Диск и проверен, кнопка на сайте включена (OQ-027 закрыт).</li>
+        <li>Последняя dev-сборка v41 в публичный релиз пока не оформлялась; цельный ISO alpha.1 загружен на Яндекс Диск и проверен, кнопка на сайте включена (OQ-027 закрыт).</li>
       </ul>
     </article>
   </div>
@@ -300,7 +300,7 @@ main{width:min(1220px,100%);margin:0 auto;padding:26px 28px 70px}
     <div>
       <div class="kicker">Решения</div>
       <h2>Решения приняты</h2>
-      <p>OQ-025, OQ-026 и OQ-027 закрыты; в v39/v40 принят D-048 (greenboot и автоматический откат), A-01-04 подтверждён. Цельный ISO загружен на Яндекс Диск и проверен (D-047). По A-01-09 live-среда c8 сделала архив /var/home, затем на отдельной ВМ выполнена полная переустановка v34 и восстановление 235 файлов — критерий закрыт; остаются отдельный recovery-носитель и скрипт резервного копирования.</p>
+      <p>OQ-025, OQ-026 и OQ-027 закрыты; в v39/v40 принят D-048 (greenboot и автоматический откат), A-01-04 подтверждён. Цельный ISO загружен на Яндекс Диск и проверен (D-047). В v41 (D-050) добавлены zarya-backup/zarya-restore и автоматическая UEFI-запись установщика; A-01-09 подтверждён, остаются отдельный recovery-носитель и новые команды в live-ISO.</p>
     </div>
   </div>
   <div class="now-grid" id="now-grid"></div>
@@ -439,10 +439,10 @@ const CRITERIA = [
    next:"Решение OQ-008, вторая офлайн-копия и независимая процедура восстановления.",
    links:[["key-management.md","key-management.md"],["OQ-008","open-questions.md"]]},
   {id:"A-01-09", title:"Восстановление системы", status:"done", group:"rollback",
-   summary:"Описан и проверен путь: ручной и автоматический откат (D-048), переустановка с live-ISO c8 и восстановление /var/home из проверенного архива (2027-01-02); данные при штатном обновлении и откате сохраняются.",
-   remains:"Отдельного recovery-носителя/пункта меню и скрипта резервного копирования нет; при переустановке /var/home стирается и восстанавливается только из заранее сделанной копии; установщик не создал UEFI-запись Zarya OS на новой ВМ (создана вручную); физический ПК не проверен.",
-   next:"Оформить recovery-носитель/режим, автоматизировать резервное копирование и UEFI-запись установщика; см. recovery.md.",
-   links:[["recovery.md","recovery.md"],["reinstall + restore","assets/stage-0.1-reinstall-restore.txt"],["экран входа","assets/stage-0.1-reinstall-login.png"],["live recovery","assets/stage-0.1-v40-live-recovery.txt"],["v40 / greenboot","assets/stage-0.1-v40-greenboot-rollback.txt"]]},
+   summary:"Описан и проверен путь: ручной и автоматический откат (D-048), переустановка с live-ISO c8 и восстановление /var/home из архива; в v41 (D-050) добавлены zarya-backup/zarya-restore и автоматическая UEFI-запись установщика; данные при штатном обновлении и откате сохраняются.",
+   remains:"Отдельного recovery-носителя/пункта меню нет; live-ISO c8 не содержит zarya-backup/zarya-restore (они в установленной v41); при переустановке /var/home стирается и восстанавливается только из заранее сделанной копии; физический ПК и Secure Boot не проверены.",
+   next:"Оформить отдельный recovery-носитель с zarya-backup/zarya-restore и пункт восстановления; см. recovery.md.",
+   links:[["recovery.md","recovery.md"],["reinstall + restore","assets/stage-0.1-reinstall-restore.txt"],["экран входа","assets/stage-0.1-reinstall-login.png"],["live recovery","assets/stage-0.1-v40-live-recovery.txt"],["v40 / greenboot","assets/stage-0.1-v40-greenboot-rollback.txt"],["v41 recovery","assets/stage-0.1-v41-recovery.txt"],["v41 login","assets/stage-0.1-v41-installer-login.png"]]},
   {id:"A-01-10", title:"Честные обозначения и правовая информация", status:"partial", group:"identity",
    summary:"«О системе» и отдельное окно «Правовая информация» показывают Zarya-названия и upstream; Plymouth, вход и обои несут ZARYA DESKTOP.",
    remains:"HP-ноутбук всё ещё на v33; браузер Firefox 162.0.2, не ESR.",
@@ -531,7 +531,8 @@ const TIMELINE = [
   {date:"2027-01-01", title:"OQ-027 закрыт · ISO на Яндекс Диске", text:"Пользователь загрузил zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso; API подтвердил 4 641 431 552 байта и SHA-256 e2694688…485f2. Прямая ссылка отдаёт файл, сайт показывает «Готово к скачиванию» и включает кнопку.", state:"done"},
   {date:"2027-01-01", title:"v40 · greenboot и автоматический откат", text:"D-048: greenboot 0.16.7, health-check и доставка GRUB-сниппета; тестовый deployment 0.1-dev.41-test → автоматический возврат на v40; A-01-04 подтверждён.", state:"done"},
   {date:"2027-01-02", title:"Live-среда c8: /var/home и архив", text:"ISO c8 смонтировал /dev/sda5 (btrfs, subvol home), прочитал /var/home/ztest (235 файлов), архив 570 076 байт восстановлен в clean dir в live и на хосте; маркеры совпали.", state:"done"},   {date:"2027-01-02", title:"Переустановка v34 и восстановление /var/home", text:"Отдельная ВМ zarya-reinstall-test, новый диск 28 GiB: native-установка v34 с ISO c8, firstboot создал ztest, UEFI-запись создана вручную efibootmgr. Архив восстановлен в /var/home: 235 файлов, tar -d без различий, владение 1000:1000, маркеры v37/v38. A-01-09 закрыт.", state:"done"},
-  {date:"следующий фокус", title:"Recovery-носитель и G-05", text:"Оформить отдельный recovery-носитель/режим, скрипт резервного копирования и автосоздание UEFI-записи установщиком; G-05 — незагружаемое обновление и итоговая приёмка.", state:"now"},
+  {date:"2027-01-02", title:"v41: инструменты восстановления и UEFI-запись", text:"zarya-backup/zarya-restore в образе; установщик сам создаёт запись Zarya OS (Boot0003), BootOrder/BootNext; проверены восстановление 235 файлов, переустановка и обновление v34 → v41. D-050.", state:"done"},
+  {date:"следующий фокус", title:"Recovery-носитель и графический установщик", text:"Оформить отдельный recovery-носитель с zarya-backup/zarya-restore и пункт восстановления; новые команды в live-ISO; G-05 — незагружаемое обновление и итоговая приёмка; A-01-02 — Anaconda/физический ПК.", state:"now"},
   {date:"дальше", title:"A-01-03, A-01-06, A-01-07, A-01-08", text:"Production-канал и ключи, собственное LTS-ядро, Secure Boot, production-хранение ключей.", state:"next"},
   {date:"дальше", title:"A-01-14, A-01-15, A-01-02, A-01-16", text:"Zarya Update и GHCR, Zarya Reports, физический ПК и загрузочные сценарии, тема на 1920×1080 и контраст.", state:"next"},
   {date:"финиш", title:"G-01 … G-12", text:"Итоговая приёмка всех ворот; без неё этап 0.1 не закрывается.", state:"next"}

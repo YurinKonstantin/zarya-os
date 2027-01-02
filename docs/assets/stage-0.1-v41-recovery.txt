@@ -1,0 +1,138 @@
+Zarya OS — этап 0.1: 0.1-dev.41, инструменты восстановления и автоматическая UEFI-запись
+Дата: 2027-01-02
+Стенд: VirtualBox 7.2.20, UEFI; zarya-builder (сборка и реестр); отдельная ВМ
+zarya-recovery-test с новым диском 28 GiB; основной zarya-test (v40) не изменялся.
+
+Цель: убрать два ограничения A-01-09 — ручную UEFI-запись после установки и
+отсутствие штатных команд резервного копирования/восстановления /var/home.
+
+=== 1. Что изменено в v41 ===
+- image/files/usr/bin/zarya-installer: после установки и записи firstboot.env
+  функция register_uefi_boot_entry ищет на целевом диске ESP с
+  EFI/fedora/shimx64.efi (или grubx64.efi), находит существующую запись по
+  PARTUUID и загрузчику, при отсутствии создаёт
+  `efibootmgr -c -d <target> -p <partno> -L "Zarya OS" -l <loader>`, ставит
+  её первой в BootOrder и задаёт BootNext. Если efibootmgr отсутствует, загрузка
+  не UEFI или ESP не найдена — установка продолжается, пишется запись в
+  /var/log/zarya-installer-boot.log.
+- image/files/usr/bin/zarya-backup: `zarya-backup --output ФАЙЛ.tar.gz`
+  архивирует /var/home с числовыми владельцами (tar --numeric-owner) и пишет
+  рядом .sha256; отказывается писать архив внутрь /var/home.
+- image/files/usr/bin/zarya-restore: `zarya-restore --archive ФАЙЛ.tar.gz
+  [--yes] [--dry-run]` проверяет .sha256, отвергает абсолютные пути и «..»,
+  без --yes не запускается, если в /var/home уже есть домашние каталоги,
+  распаковывает tar --numeric-owner.
+- image/Containerfile: новые команды добавлены в chmod 0755; версия поднята до
+  0.1-dev.41 (BUILD_ID=20270102.41).
+
+=== 2. Сборка, публикация и подпись ===
+Команда на builder в каталоге image-v41:
+  sudo podman build --pull=never -t localhost/zarya-os:0.1-dev.41 -f Containerfile .
+Результат: образ ID 5fb228a8fb6799de09bebbbf0dd547aad161d855ddfb5a3046bd2917b55cee0a,
+Label org.opencontainers.image.version=0.1-dev.41; внутри образа
+/etc/zarya-release → «Zarya OS release 0.1-dev.41», os-release VERSION=
+0.1-dev.41, BUILD_ID=20270102.41, /usr/bin/zarya-backup и /usr/bin/zarya-restore
+исполняемые.
+Публикация: `podman tag`/`podman push` тегов 0.1-dev.41 и 0.1-dev в
+10.10.0.1:5000/zarya-os; канал 0.1-dev отдаёт манифест
+sha256:d605b5c17a246efd35897665a8c88d8f711d66deb624fc2d9f3ad3089d9b70aa.
+Подпись legacy .sig (cosign 2.6.6, /home/zarya/cosign2-linux-amd64,
+--tlog-upload=false) загружена в реестр; проверка
+`cosign2 verify --key cosign.pub --insecure-ignore-tlog ...@sha256:d605b5c1…`
+вернула 0 и «The following checks were performed on each of these signatures».
+Tlog не загружался (dev-ключ); установленное bootc-доверие использует
+sigstoreSigned/use-sigstore-attachments и ту же legacy-подпись.
+
+=== 3. Проверка инструментов в live c8 ===
+Отдельная ВМ загружена с ISO c8; скрипты скопированы в /tmp, bash -n пройден.
+Архив работы recovery-backup-20270102.tar.gz (SHA-256
+daf8ff8a601731a0611bd87d595241da731a7c46d66511bb430b22dbdce70768):
+- `zarya-restore --archive … --dry-run`: SHA-256 совпал, 404 записи,
+  235 файлов; распаковка не выполнялась (до/после dry-run — 235 файлов).
+- `zarya-restore --archive … --yes`: 235 файлов, маркеры v37/v38 прочитаны,
+  отклонений владения 1000:1000 — 0.
+- `zarya-backup --output /tmp/zarya-home-roundtrip.tar.gz`: 573 441 байт,
+  235 файлов, SHA-256
+  0cf064033a729df773390e9d9474612be91d0b24e8b3820759fdee7e369ec1eb,
+  файл .sha256 проверен `sha256sum -c` → OK.
+- Повторное восстановление этого архива в очищенный /var/home: 235 файлов,
+  маркеры v37/v38 совпали.
+- Без --yes при существующем /var/home/ztest команда вернула 1 и отказалась
+  перезаписывать; при подменённом .sha256 вернула 1 «SHA-256 не совпал».
+Лог: work/vm/recovery-tools-live-test.log, work/vm/recovery-restore-dryrun-test.log.
+
+=== 4. Проверка установщика с автоматической UEFI-записью ===
+На той же ВМ (новый диск 28 GiB, NVRAM без записи Zarya OS) в live c8 запущен
+обновлённый image/files/usr/bin/zarya-installer с локальным payload v34:
+  printf '<пароль>\n' | ZARYA_INSTALL_NATIVE=1 \
+    ZARYA_INSTALL_IMAGE=10.10.0.1:5000/zarya-os:0.1-dev \
+    /tmp/zarya-installer --target /dev/sda --username ztest \
+    --hostname zarya-test --password-stdin \
+    --ssh-key /tmp/reinstall-root.pub --yes
+Вывод установки (полный лог: work/vm/recovery-install-test.log):
+  [zarya-installer] UEFI: target ESP: /dev/sda2 (partition 2, PARTUUID
+    d55f17e0-4d9c-4f7c-b563-47b74d42e4a9), loader \EFI\fedora\shimx64.efi
+  [zarya-installer] UEFI: creating Zarya OS boot entry for \EFI\fedora\shimx64.efi
+  [zarya-installer] UEFI: BootOrder set to 0003,0000,0001,0002
+  [zarya-installer] UEFI: BootNext set to 0003
+  [zarya-installer] UEFI: boot entry Boot0003 is ready
+  [zarya-installer] installation complete; the account will be created on first boot
+До установки efibootmgr показывал только UiApp, DVD и HARDDISK, BootOrder
+0000,0001,0002; вручную efibootmgr не запускался до перезагрузки.
+После ACPI-выключения live и запуска ВМ (boot1=disk, boot2=dvd) система
+загрузилась с установленного диска: экран входа Zarya OS (12:24),
+снимок stage-0.1-v41-installer-login.png. Проверка по SSH:
+  VERSION="0.1-dev.34" (payload c8), hostname zarya-test, ztest UID 1000;
+  /var/home/ztest — 3 файла скелета;
+  BootCurrent: 0003; BootOrder: 0003,0000,0001,0002;
+  Boot0003* Zarya OS HD(2,GPT,d55f17e0-…)/\EFI\fedora\shimx64.efi;
+  BootNext после загрузки очищен firmware.
+В /var/log/zarya-installer-boot.log сохранились BootOrder, BootNext и итоговый
+список efibootmgr (work/vm/v41-installed-check.log).
+
+=== 5. Восстановление на установленной системе и обновление до v41 ===
+- На установленной v34 скрипты из репозитория запущены с /tmp:
+  `zarya-restore --archive … --yes` → 235 файлов, маркеры v37/v38, 0 отклонений
+  владения; `su - ztest` читает маркеры и ~/.config; `zarya-backup` →
+  570 115 байт, 235 файлов, SHA-256
+  2a8c6ce7edbdf55f5011c83a45c628627e1e4d5909f94900c9f2e352230b1d4d,
+  `sha256sum -c` → OK. Лог: work/vm/recovery-tools-installed-test.log.
+- Сеть zarya-net на новой ВМ не была настроена (свежая установка): после
+  `nmcli connection modify 'Wired connection 2' ipv4.method manual
+  ipv4.addresses 10.10.0.2/24 ipv4.never-default yes ipv6.method disabled` и up
+  реестр 10.10.0.1:5000 доступен; первый `bootc update --check` до настройки
+  завершился TLS handshake timeout (это ограничение тестового стенда, не образа).
+- `bootc update --check`: Available 0.1-dev.41, digest sha256:d605b5c1…,
+  69 новых слоёв, 3.8 ГБ. `bootc update`: layers present 32 / needed 37 (2.4 ГБ),
+  Deploying…done (14 seconds), Queued for next boot 0.1-dev.41.
+- После перезагрузки: VERSION=0.1-dev.41, BUILD_ID=20270102.41,
+  `/usr/bin/zarya-backup` и `/usr/bin/zarya-restore` присутствуют, в
+  /usr/bin/zarya-installer есть register_uefi_boot_entry (2 вхождения).
+  bootc status: booted 0.1-dev.41 (imageDigest sha256:d605b5c1…), rollback
+  0.1-dev.34 (sha256:9a634a49…), cachedUpdate 0.1-dev.41.
+  /var/home/ztest: 235 файлов, маркеры v37/v38, 0 отклонений владения.
+- Встроенные команды v41: `zarya-backup --output /tmp/v41-home.tar.gz` →
+  570 115 байт, 235 файлов; `zarya-restore --archive /tmp/v41-home.tar.gz --yes`
+  → 235 файлов, маркеры совпали; `--dry-run` на этом архиве — 405 записей,
+  235 файлов, распаковка не выполнялась. Лог: work/vm/v41-installed-check.log,
+  work/vm/v41-bootc-rollback.log.
+
+=== 6. Ограничения после v41 ===
+- Отдельного специализированного recovery-носителя/пункта меню нет.
+  Live ISO c8 не содержит zarya-backup/zarya-restore (они появились в
+  установленном образе v41); для восстановления из c8 используются ручные
+  mount/tar/sha256sum, проверенные ранее (stage-0.1-v40-live-recovery.txt),
+  либо скрипты, скопированные из репозитория/установленной системы. Следующий
+  ISO должен включать новые команды.
+- Автоматического сохранения /var/home при переустановке нет: копия нужна
+  заранее; zarya-restore перезаписывает совпадающие пути и не удаляет лишние
+  файлы.
+- UEFI-запись проверена только на VirtualBox/UEFI; Secure Boot, реальный ПК и
+  USB-носитель не проверялись. Подпись — dev-ключом cosign без tlog.
+- Основной стенд zarya-test оставлен на v40 и не изменялся; v41 проверен на
+  отдельной ВМ. Временная ВМ и её VDI после сбора доказательств удалены.
+
+=== 7. Состояние стенда после проверки ===
+zarya-test: выключена, v40, boot1=disk, boot2=dvd, NVRAM восстановлена.
+zarya-builder: запущен, реестр zarya-registry отвечает HTTPS 200, канал
+0.1-dev → 0.1-dev.41 (sha256:d605b5c1…).

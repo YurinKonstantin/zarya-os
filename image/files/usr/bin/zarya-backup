@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Zarya OS: резервная копия /var/home
+
+Использование:
+  zarya-backup --output ФАЙЛ.tar.gz
+
+Создаёт сжатый архив всех домашних каталогов из /var/home с сохранением
+числовых владельцев (UID/GID). Рядом с архивом записывается файл .sha256.
+
+Архив нужно сохранять на отдельный носитель: переустановка Zarya OS стирает
+весь целевой диск, включая /var/home и копии на нём. Восстановление выполняет
+zarya-restore из установленной системы или из live-среды.
+
+Пример:
+  sudo mkdir -p /run/media/user/usb
+  sudo zarya-backup --output /run/media/user/usb/zarya-home-2027-01-02.tar.gz
+EOF
+}
+
+die() { echo "zarya-backup: $*" >&2; exit 1; }
+
+output=''
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --output|-o)
+            [ "$#" -ge 2 ] || die "для --output нужен путь к архиву"
+            output="$2"
+            shift 2
+            ;;
+        --help|-h)
+            usage
+            exit 0
+            ;;
+        *)
+            die "неизвестный параметр: $1 (см. --help)"
+            ;;
+    esac
+done
+
+[ "$(id -u)" -eq 0 ] || die "нужны права root (sudo)"
+[ -n "$output" ] || { usage >&2; exit 2; }
+[ -d /var/home ] || die "/var/home не найден"
+for tool in tar gzip sha256sum stat; do
+    command -v "$tool" >/dev/null 2>&1 || die "не найдена команда: $tool"
+done
+
+out_dir="$(dirname "$output")"
+mkdir -p "$out_dir"
+[ -d "$out_dir" ] || die "не удалось создать каталог для архива: $out_dir"
+out_abs="$(cd "$out_dir" && pwd)/$(basename "$output")"
+[ ! -d "$out_abs" ] || die "путь архива является каталогом: $out_abs"
+
+case "$out_abs" in
+    /var/home|/var/home/*)
+        die "архив нельзя сохранять внутрь /var/home: он попадёт в саму копию"
+        ;;
+esac
+
+umask 077
+tmp="${out_abs}.partial.$$"
+tmp_sum="${tmp}.sha256"
+cleanup() { rm -f "$tmp" "$tmp_sum"; }
+trap cleanup EXIT
+
+echo "[zarya-backup] архивирую /var/home → $out_abs"
+if ! tar --numeric-owner -C /var/home -czf "$tmp" .; then
+    die "ошибка tar; неполный архив удалён"
+fi
+[ -s "$tmp" ] || die "получился пустой архив"
+
+sha="$(sha256sum "$tmp" | awk '{print $1}')"
+[ -n "$sha" ] || die "не удалось вычислить SHA-256"
+mv -f "$tmp" "$out_abs"
+sha_file="${out_abs}.sha256"
+printf '%s  %s\n' "$sha" "$(basename "$out_abs")" > "$tmp_sum"
+mv -f "$tmp_sum" "$sha_file"
+trap - EXIT
+chmod 0600 "$out_abs" "$sha_file"
+
+size="$(stat -c %s "$out_abs")"
+files="$(tar -tzf "$out_abs" | grep -vc '/$' || true)"
+echo "[zarya-backup] готово: $out_abs ($size байт, файлов: $files)"
+echo "[zarya-backup] SHA-256: $sha"
+echo "[zarya-backup] контрольная сумма: $sha_file"
+echo "[zarya-backup] храните копию вне переустанавливаемого диска"

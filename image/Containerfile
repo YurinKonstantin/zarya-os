@@ -5,7 +5,7 @@ RUN dnf -y install dracut-live grub2-efi-x64-cdboot grub2-common xorriso squashf
  && mkdir -p /boot/efi \
  && cp -ra /usr/lib/efi/*/*/EFI /boot/efi
 COPY files/ /
-RUN chmod 0755 /usr/bin/zarya-installer /usr/bin/zarya-about /usr/libexec/zarya-firstboot /usr/libexec/zarya-live-installer \
+RUN chmod 0755 /usr/bin/zarya-installer /usr/bin/zarya-about /usr/bin/zarya-backup /usr/bin/zarya-restore /usr/libexec/zarya-firstboot /usr/libexec/zarya-live-installer \
       /usr/libexec/zarya-greenboot-grub /etc/greenboot/check/required.d/10-zarya-required-health.sh \
  && systemctl unmask bootloader-update.service \
  && systemctl enable zarya-firstboot.service zarya-live-installer.service bootc-fetch-apply-updates.timer \
@@ -34,5 +34,5 @@ RUN chmod 0755 /usr/bin/zarya-installer /usr/bin/zarya-about /usr/libexec/zarya-
  && DRACUT_NO_XATTR=1 dracut -vf "/usr/lib/modules/$kver/initramfs.img" "$kver"
 
 LABEL org.opencontainers.image.title="Zarya OS" \
-      org.opencontainers.image.version="0.1-dev.40" \
+      org.opencontainers.image.version="0.1-dev.41" \
       org.zarya.os.stage="0.1"
