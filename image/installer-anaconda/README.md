@@ -1,4 +1,4 @@
-# Графический установщик Zarya OS на базе Anaconda WebUI (прототипы a1–c8)
+# Графический установщик Zarya OS на базе Anaconda WebUI (прототипы a1–c9)
 
 Это **отдельный installer-образ**, не целевой образ Zarya OS. Он собирается из `quay.io/fedora/fedora-bootc:45`, в который добавляются Anaconda, Cockpit/Anaconda WebUI, `gnome-kiosk` и Firefox. Целевой payload (`10.10.0.1:5000/zarya-os:0.1-dev`) встраивается в ISO при сборке и устанавливается из `containers-storage:`.
 
@@ -7,7 +7,8 @@
 ## Файлы
 
 - `Containerfile` — installer-образ с Anaconda WebUI, брендингом и `%post`-интеграцией;
-- `iso.yaml` — метка ISO, `inst.webui` и пункт GRUB «Install Zarya OS 0.1»;
+- `iso.yaml` — метка ISO, `inst.webui` и пункты GRUB: установка и `Zarya OS Recovery (live shell)` (rescue shell);
+- `recovery/` — копии `zarya-backup` и `zarya-restore` для live-окружения (синхронизировать с `image/files/usr/bin/`);
 - `live-dracut.conf` — live-модули dracut (`dmsquash-live`, `livenet`);
 - `policy.json` — разрешает локальный `containers-storage` для офлайн-payload (сеть по-прежнему не разрешена этим файлом);
 - `boot-integrate.sh` — интеграция ранее установленных BLS-Linux-систем и Windows Boot Manager в меню загрузки;
@@ -45,6 +46,31 @@ sudo image-builder build generic-iso \
   --output-dir /home/zarya/zarya-build/iso-anaconda-c8
 ```
 
+### c9: тонкий слой поверх c8
+
+При сборке c9 базовый образ `quay.io/fedora/fedora-bootc:45` отсутствовал в локальном хранилище builder, поэтому installer-образ c9 собран как слой поверх проверенного c8 (`localhost/zarya-installer-env:c8`). В него добавлены `zarya-backup`, `zarya-restore`, обновлённые `iso.yaml` (пункт `Zarya OS Recovery (live shell)`) и `branding/os-release`:
+
+```sh
+cat > Containerfile.c9 <<'EOF'
+FROM localhost/zarya-installer-env:c8
+COPY iso.yaml /usr/lib/image-builder/bootc/iso.yaml
+COPY recovery/zarya-backup /usr/bin/zarya-backup
+COPY recovery/zarya-restore /usr/bin/zarya-restore
+COPY branding/os-release /usr/lib/os-release
+RUN chmod 0755 /usr/bin/zarya-backup /usr/bin/zarya-restore
+LABEL org.opencontainers.image.title="Zarya OS 0.1 graphical installer environment" \
+      org.opencontainers.image.version="0.1-dev.41-anaconda-c9"
+EOF
+sudo podman build --pull=never -t localhost/zarya-installer-env:c9 -f Containerfile.c9 .
+sudo image-builder build generic-iso \
+  --bootc-ref localhost/zarya-installer-env:c9 \
+  --bootc-installer-payload-ref 10.10.0.1:5000/zarya-os:0.1-dev \
+  --bootc-default-fs xfs \
+  --output-dir /home/zarya/zarya-build/iso-anaconda-c9
+```
+
+`Containerfile` в репозитории обновлён для полной пересборки c9 с нуля; тонкий слой использован, чтобы не тянуть плавающий тег базового образа заново. Каталог `recovery/` содержит копии `image/files/usr/bin/zarya-backup` и `zarya-restore`; при изменении команд их нужно синхронизировать.
+
 Собранные прототипы:
 
 - **a1** — первый GUI-прототип: `zarya-os-0.1-dev.33-anaconda-a1-x86_64.iso`, SHA-256 `975f7a63146e2ab710eda495f7f31ab86db359be96f92f7e4787f2f2eeea41dd`; в интерфейсе был брендинг Fedora;
@@ -58,4 +84,5 @@ sudo image-builder build generic-iso \
 - **c7** — исправлен выбор UEFI-записи в `uefi-boot-order.sh`: только загрузчик `EFI/fedora` (или `EFI/zarya`), общий fallback на `EFI/BOOT/BOOTX64.EFI` убран; payload — светлая v34. ISO `zarya-os-0.1-dev.34-anaconda-c7-x86_64.iso` (4 636 147 712 байт, SHA-256 `bc5964b54b26c7df13030b4edb98852b270d39158e3a9ed10e147c55842586bc`). Проверено 2027-01-01 в VirtualBox/UEFI: установка рядом с v33, автоматическая загрузка установленной `0.1-dev.34` после перезагрузки с подключённым ISO (BootNext), светлые Plymouth/вход/KSplash, About 0.1-dev.34. **Дефект c7:** заголовок установщика и экран успеха показывают `0.1-dev.33` из-за устаревшего `branding/os-release` в installer-образе.
 - **c8** — исправлен `branding/os-release` на `0.1-dev.34`, метка `Containerfile` → `0.1-dev.34-anaconda-c8`; из образа исключены `openh264`/`mozilla-openh264` (Cisco CDN отвечал HTTP 403 при сборке). Installer-образ `b5c9212bf0a7…`; ISO `zarya-os-0.1-dev.34-anaconda-c8-x86_64.iso` (4 641 431 552 байт, SHA-256 `e2694688cb7872821fd88fd305479e51d71a47df66d62bb46e48c01cfcd485f2`) проверен 2027-01-01 в VirtualBox/UEFI полной установкой: Welcome/Review/успех — `0.1-dev.34`, автоматическая загрузка установленной v34, About 0.1-dev.34; опубликован в alpha-релизе `v0.1.0-alpha.1`.
 
+- **c9** — тонкий слой поверх c8 (`0.1-dev.41-anaconda-c9`): в live-среду добавлены `zarya-backup` и `zarya-restore`, в `iso.yaml` — пункт `Zarya OS Recovery (live shell)` с `systemd.unit=rescue.target`; `branding/os-release` обновлён на `0.1-dev.41`. Installer-образ ID `4ff917e48748…`; ISO `bootc-fedora-45-generic-iso-x86_64.iso` — 4 614 574 080 байт, SHA-256 `8e3250168344b0ec3ad1df2b179b63fe37775281fa20af7d7830d6f2dd4f1854`; копия на хосте `work/iso-archive/zarya-os-0.1-dev.41-anaconda-c9-x86_64.iso`. Проверено 2027-01-02 в VirtualBox/UEFI: recovery-пункт открывает rescue-оболочку с `zarya-backup`/`zarya-restore` (backup и dry-run отработали), обычный пункт запускает Anaconda WebUI «Установка Zarya OS 0.1-dev.41». Полная установка с c9 и публикация не выполнялись. Доказательство: [docs/assets/stage-0.1-v41-iso-c9.txt](../../docs/assets/stage-0.1-v41-iso-c9.txt).
 Последние ISO также лежат на builder в `/home/zarya/zarya-build/iso-anaconda-<версия>/`.

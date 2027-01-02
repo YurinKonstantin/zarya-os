@@ -8,3 +8,6 @@ grub2:
     - name: "Install Zarya OS 0.1"
       linux: ${kernelpath} ${root}
       initrd: ${initrdpath}
+    - name: "Zarya OS Recovery (live shell)"
+      linux: ${kernelpath} ${root} systemd.unit=rescue.target
+      initrd: ${initrdpath}

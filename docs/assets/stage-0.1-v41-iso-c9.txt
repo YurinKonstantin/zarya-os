@@ -1,0 +1,128 @@
+Zarya OS — этап 0.1: ISO c9 с пунктом Recovery и инструментами восстановления
+Дата: 2027-01-02
+Стенд: zarya-builder (сборка), VirtualBox 7.2.20/UEFI, отдельная ВМ без жёсткого
+диска для проверки live-ISO. Основной zarya-test (v40) не изменялся.
+
+Цель: включить в следующий live-ISO команды zarya-backup/zarya-restore и
+отдельный пункт загрузки для восстановления.
+
+=== 1. Installer-образ c9 ===
+Базовый quay.io/fedora/fedora-bootc:45 в локальном хранилище builder
+отсутствовал, поэтому c9 собран как тонкий слой поверх проверенного c8:
+  FROM localhost/zarya-installer-env:c8       (ID b5c9212bf0a7, 4,88 ГБ)
+  COPY iso.yaml /usr/lib/image-builder/bootc/iso.yaml
+  COPY recovery/zarya-backup /usr/bin/zarya-backup
+  COPY recovery/zarya-restore /usr/bin/zarya-restore
+  COPY branding/os-release /usr/lib/os-release
+  RUN chmod 0755 /usr/bin/zarya-backup /usr/bin/zarya-restore
+  LABEL org.opencontainers.image.version="0.1-dev.41-anaconda-c9"
+  sudo podman build --pull=never -t localhost/zarya-installer-env:c9 \
+    -f Containerfile.c9 .
+Результат: installer-образ ID 4ff917e48748a4ba33fe1bb4ae9ada8fba0dd7246d4e738d52db731eac093afa.
+Внутри проверены:
+  /usr/bin/zarya-backup  3248 байт, исполняемый
+  /usr/bin/zarya-restore 4683 байта, исполняемый
+  /usr/lib/os-release: VERSION="0.1-dev.41", PRETTY_NAME="Zarya OS 0.1-dev.41"
+  /usr/lib/image-builder/bootc/iso.yaml: два пункта меню.
+Полный image/installer-anaconda/Containerfile тоже обновлён (COPY recovery/...,
+chmod, версия 0.1-dev.41-anaconda-c9) для пересборки с нуля; каталог recovery/
+содержит копии команд из image/files/usr/bin/. Для c9 использован слой поверх c8,
+чтобы не тянуть заново плавающий тег базового образа. Каталог сборки на builder:
+~/zarya-build/installer-anaconda-c9.
+
+=== 2. iso.yaml и меню GRUB ===
+iso.yaml дополнен второй записью:
+  entries:
+    - name: "Install Zarya OS 0.1"
+      linux: ${kernelpath} ${root}
+      initrd: ${initrdpath}
+    - name: "Zarya OS Recovery (live shell)"
+      linux: ${kernelpath} ${root} systemd.unit=rescue.target
+      initrd: ${initrdpath}
+Фактический grub.cfg внутри ISO (извлечён xorriso):
+  menuentry 'Install Zarya OS 0.1' ... {
+    linux /images/pxeboot/vmlinuz root=live:CDLABEL=ZaryaOS rd.live.image quiet rhgb enforcing=0 rd.live.overlay.nouserconfirmprompt inst.webui
+    initrd /images/pxeboot/initrd.img
+  }
+  menuentry 'Zarya OS Recovery (live shell)' ... {
+    linux /images/pxeboot/vmlinuz root=live:CDLABEL=ZaryaOS rd.live.image quiet rhgb enforcing=0 rd.live.overlay.nouserconfirmprompt inst.webui systemd.unit=rescue.target
+    initrd /images/pxeboot/initrd.img
+  }
+Оба пункта в итоге наследуют глобальные kernel_args, включая inst.webui; в
+recovery-пункте systemd.unit=rescue.target перенаправляет загрузку в rescue-режим
+(проверено ниже).
+
+=== 3. Сборка ISO c9 ===
+Команда на builder:
+  sudo -n image-builder build generic-iso \
+    --bootc-ref localhost/zarya-installer-env:c9 \
+    --bootc-installer-payload-ref 10.10.0.1:5000/zarya-os:0.1-dev \
+    --bootc-default-fs xfs \
+    --output-dir /home/zarya/zarya-build/iso-anaconda-c9
+Канал 0.1-dev на момент сборки указывал на 0.1-dev.41
+(sha256:d605b5c17a246efd35897665a8c88d8f711d66deb624fc2d9f3ad3089d9b70aa).
+Сборка заняла около 4,5 часов: этап org.osbuild.containers-storage копировал
+69 слоёв payload 0.1-dev.41 в дерево osbuild (Duration 16017.35s),
+затем mksquashfs (zstd, 4 потока) и образ ISO. В stderr были нефатальные
+предупреждения osbuild «Failed to create directory or subvolume /usr/local/sbin:
+Read-only file system»; в логе image-builder — «Image build successful». SSH-команда
+сборки вернула код 1 из-за этих предупреждений, но ISO создан и проверен.
+Результат:
+  файл /home/zarya/zarya-build/iso-anaconda-c9/bootc-fedora-45-generic-iso-x86_64.iso
+  4 614 574 080 байт
+  SHA-256 8e3250168344b0ec3ad1df2b179b63fe37775281fa20af7d7830d6f2dd4f1854
+  копия на хосте: work/iso-archive/zarya-os-0.1-dev.41-anaconda-c9-x86_64.iso
+  (размер и SHA-256 на хосте совпали).
+Для освобождения места на builder удалены копии ISO c7 и c8 в
+~/zarya-build/iso-anaconda-c7 и -c8 (около 8,8 ГБ); копии на хосте в
+work/iso-archive сохранены. После сборки на builder свободно около 21 ГБ.
+Лог сборки: work/vm/build-iso-c9.log, work/vm/build-installer-c9.log.
+
+=== 4. Проверка recovery-пункта в VirtualBox/UEFI ===
+Создана ВМ zarya-recovery-iso-test без жёсткого диска (EFI, 8 ГБ RAM, 4 CPU,
+DVD — ISO c9). При старте GRUB показал два пункта; стрелкой вниз выбран
+«Zarya OS Recovery (live shell)» — снимок stage-0.1-v41-c9-grub.png. Enter →
+загрузка в rescue-режим:
+  You are in rescue mode. After logging in, type "journalctl -xb" ...
+  Press Enter for system maintenance
+  (or press Control-D to continue):
+После Enter открылся shell `bash-5.3#` с правами root. В нём выполено:
+  ls -l /usr/bin/zarya-*
+    -rwxr-xr-x. 1 root root 3248 ... /usr/bin/zarya-backup
+    -rwxr-xr-x. 1 root root 4683 ... /usr/bin/zarya-restore
+  zarya-backup --output /tmp/live-home-test.tar.gz
+    [zarya-backup] архивирую /var/home → /tmp/live-home-test.tar.gz
+    [zarya-backup] готово: .../live-home-test.tar.gz (96 байт, файлов: 0)
+    [zarya-backup] SHA-256: c9cb6e93a9d5e0cb120b53b2db0a12a8c85e4a5592c72417eb991efacbbd8b3e
+  zarya-restore --archive /tmp/live-home-test.tar.gz --dry-run
+    [zarya-restore] SHA-256 совпал: c9cb6e93…
+    [zarya-restore] архив: .../live-home-test.tar.gz (записей: 1, файлов: 0)
+    [zarya-restore] dry-run: проверка пройдена, распаковка не выполнялась
+Снимок: stage-0.1-v41-c9-recovery.png. (/var/home в live-ВМ пуст, поэтому
+получился архив из одного каталога; полный цикл с 235 файлами проверен на v41
+в stage-0.1-v41-recovery.txt.) Это подтверждает, что в rescue-режиме новые
+команды доступны без копирования из репозитория.
+
+=== 5. Проверка обычного пункта установки ===
+ВМ перезапущена без выбора пункта (таймер GRUB 10 с) — загрузился
+«Install Zarya OS 0.1». Примерно через 2,5 минуты открылся Anaconda WebUI с
+заголовком «Установка Zarya OS 0.1-dev.41», приветствием «Добро пожаловать.
+Давайте установим Zarya OS.» и шагами мастера (снимок
+stage-0.1-v41-c9-install-ui.png). Это подтверждает, что ISO c9 с payload v41
+запускает установщик и показывает правильную версию.
+Полная установка из Anaconda WebUI с ISO c9 в этом проходе не выполнялась:
+в ВМ не было жёсткого диска; полная установка с c8 и native-установка v34
+проверены ранее. Пункт Windows/UEFI %post c9 отдельно не проверялся.
+
+=== 6. Ограничения и следующий шаг ===
+- Отдельный recovery-пункт есть только в live-ISO c9; в установленной системе
+  отдельного пункта меню/носителя нет. Recovery-режим — rescue.target live-среды
+  с root-оболочкой; требуется нажать Enter на приглашении rescue mode.
+- ISO c9 не опубликован в GitHub Releases, на Яндекс Диск и на сайт; публичные
+  артефакты по-прежнему относятся к alpha.1/c8. Копия ISO лежит только в
+  work/iso-archive (каталог work/ вне git).
+- Полная установка с c9 не повторялась (см. выше); реальный ПК, USB-носитель и
+  Secure Boot не проверялись.
+- Основной стенд zarya-test не изменялся (v40, выключен). Тестовая ВМ без диска
+  после проверки удалена. На builder остаётся запущенный zarya-registry с
+  каналом 0.1-dev → 0.1-dev.41.

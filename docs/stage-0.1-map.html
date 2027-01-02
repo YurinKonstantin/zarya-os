@@ -257,8 +257,8 @@ main{width:min(1220px,100%);margin:0 auto;padding:26px 28px 70px}
 
   <div class="panel focus-panel">
     <div>
-      <h3>v41: восстановление и UEFI-запись</h3>
-      <p><b>D-050</b>: в v41 добавлены /usr/bin/zarya-backup и /usr/bin/zarya-restore, установщик сам создаёт UEFI-запись Zarya OS и ставит её первой. Проверено на отдельной ВМ: переустановка v34, восстановление 235 файлов, автоматическая загрузка с Boot0003, обновление v34 → v41. Остаются отдельный recovery-носитель (в live-ISO c8 новых команд пока нет) и графический установщик.</p>
+      <h3>ISO c9: recovery-режим и инструменты</h3>
+      <p><b>D-050 / D-051</b>: в v41 добавлены zarya-backup/zarya-restore и автоматическая UEFI-запись установщика; собран ISO c9 с пунктом «Zarya OS Recovery (live shell)» и этими командами в live-среде. Recovery-режим и обычный пункт установки проверены в VirtualBox/UEFI; полная установка с c9 не повторялась, ISO c9 не опубликован. Остаются публикация/полная проверка c9 и графический установщик A-01-02.</p>
     </div>
     <a class="focus-cta" href="#now">Смотреть решения <span aria-hidden="true">↓</span></a>
   </div>
@@ -271,14 +271,14 @@ main{width:min(1220px,100%);margin:0 auto;padding:26px 28px 70px}
         <li>Локальный HTTPS-реестр <b>10.10.0.1:5000</b>.</li>
         <li>Обновления <b>v34 → v35 → … → v40</b> прошли; <b>v34 → v41</b> проверено на отдельной ВМ.</li>
         <li>Трафик bootc — только к нашему реестру.</li>
-        <li>v35 — тестовая дельта; v36 — полная; v37 — без сторонних DNS/NTP/HTTP; v38 — NTP только к MSK-IX; v39/v40 — greenboot и автоматический откат; live-среда c8 смонтировала /var/home установленной v40, сделала проверенный архив, затем на отдельной ВМ выполнена полная переустановка v34 с восстановлением 235 файлов (A-01-09 закрыт); v41 — zarya-backup/zarya-restore, автосоздание UEFI-записи установщиком.</li>
+        <li>v35 — тестовая дельта; v36 — полная; v37 — без сторонних DNS/NTP/HTTP; v38 — NTP только к MSK-IX; v39/v40 — greenboot и автоматический откат; live-среда c8 смонтировала /var/home установленной v40, сделала проверенный архив, затем на отдельной ВМ выполнена полная переустановка v34 с восстановлением 235 файлов (A-01-09 закрыт); v41 — zarya-backup/zarya-restore, автосоздание UEFI-записи установщиком; ISO c9 — пункт «Zarya OS Recovery (live shell)» и эти команды в live-среде (проверены).</li>
       </ul>
     </article>
     <article class="panel context">
       <span class="tagline">Стенд</span>
       <h3>VirtualBox</h3>
       <ul>
-        <li><b>zarya-test</b>: выключена; установлена v40, rollback v39 (после теста также 0.1-dev.41-test); порядок disk→dvd, NVRAM восстановлена.</li> <li><b>zarya-reinstall-test</b> и <b>zarya-recovery-test</b>: временные ВМ после проверок выключены и удалены.</li>
+        <li><b>zarya-test</b>: выключена; установлена v40, rollback v39 (после теста также 0.1-dev.41-test); порядок disk→dvd, NVRAM восстановлена.</li> <li><b>zarya-reinstall-test</b>, <b>zarya-recovery-test</b> и <b>zarya-recovery-iso-test</b>: временные ВМ после проверок выключены и удалены.</li>
         <li><b>zarya-builder</b>: запущен; реестр отвечает HTTPS 200.</li>
         <li>Основное хранилище podman здорово (D-045); v40 и v41 собраны в нём; реестр HTTPS 200; на builder VDI отключён discard (D-049).</li>
       </ul>
@@ -300,7 +300,7 @@ main{width:min(1220px,100%);margin:0 auto;padding:26px 28px 70px}
     <div>
       <div class="kicker">Решения</div>
       <h2>Решения приняты</h2>
-      <p>OQ-025, OQ-026 и OQ-027 закрыты; в v39/v40 принят D-048 (greenboot и автоматический откат), A-01-04 подтверждён. Цельный ISO загружен на Яндекс Диск и проверен (D-047). В v41 (D-050) добавлены zarya-backup/zarya-restore и автоматическая UEFI-запись установщика; A-01-09 подтверждён, остаются отдельный recovery-носитель и новые команды в live-ISO.</p>
+      <p>OQ-025, OQ-026 и OQ-027 закрыты; в v39/v40 принят D-048 (greenboot и автоматический откат), A-01-04 подтверждён. Цельный ISO загружен на Яндекс Диск и проверен (D-047). В v41 (D-050) добавлены zarya-backup/zarya-restore и автоматическая UEFI-запись установщика; A-01-09 подтверждён. В ISO c9 (D-051) добавлен recovery-пункт GRUB и инструменты в live-среде; recovery-режим и экран установки проверены, полная установка с c9 и публикация ещё впереди.</p>
     </div>
   </div>
   <div class="now-grid" id="now-grid"></div>
@@ -439,10 +439,10 @@ const CRITERIA = [
    next:"Решение OQ-008, вторая офлайн-копия и независимая процедура восстановления.",
    links:[["key-management.md","key-management.md"],["OQ-008","open-questions.md"]]},
   {id:"A-01-09", title:"Восстановление системы", status:"done", group:"rollback",
-   summary:"Описан и проверен путь: ручной и автоматический откат (D-048), переустановка с live-ISO c8 и восстановление /var/home из архива; в v41 (D-050) добавлены zarya-backup/zarya-restore и автоматическая UEFI-запись установщика; данные при штатном обновлении и откате сохраняются.",
-   remains:"Отдельного recovery-носителя/пункта меню нет; live-ISO c8 не содержит zarya-backup/zarya-restore (они в установленной v41); при переустановке /var/home стирается и восстанавливается только из заранее сделанной копии; физический ПК и Secure Boot не проверены.",
-   next:"Оформить отдельный recovery-носитель с zarya-backup/zarya-restore и пункт восстановления; см. recovery.md.",
-   links:[["recovery.md","recovery.md"],["reinstall + restore","assets/stage-0.1-reinstall-restore.txt"],["экран входа","assets/stage-0.1-reinstall-login.png"],["live recovery","assets/stage-0.1-v40-live-recovery.txt"],["v40 / greenboot","assets/stage-0.1-v40-greenboot-rollback.txt"],["v41 recovery","assets/stage-0.1-v41-recovery.txt"],["v41 login","assets/stage-0.1-v41-installer-login.png"]]},
+   summary:"Описан и проверен путь: ручной и автоматический откат (D-048), переустановка с live-ISO c8 и восстановление /var/home из архива; в v41 (D-050) добавлены zarya-backup/zarya-restore и автоматическая UEFI-запись установщика; в ISO c9 (D-051) — recovery-пункт и команды в live-среде; данные при штатном обновлении и откате сохраняются.",
+   remains:"Recovery-пункт есть в live-ISO c9 (меню), в установленной системе отдельного пункта/носителя нет; ISO c9 не опубликован, полная установка с него не повторялась; при переустановке /var/home стирается и восстанавливается только из заранее сделанной копии; физический ПК и Secure Boot не проверены.",
+   next:"Проверить полную установку с ISO c9 и решить его публикацию; затем графический установщик A-01-02; см. recovery.md.",
+   links:[["recovery.md","recovery.md"],["reinstall + restore","assets/stage-0.1-reinstall-restore.txt"],["экран входа","assets/stage-0.1-reinstall-login.png"],["live recovery","assets/stage-0.1-v40-live-recovery.txt"],["v40 / greenboot","assets/stage-0.1-v40-greenboot-rollback.txt"],["v41 recovery","assets/stage-0.1-v41-recovery.txt"],["v41 login","assets/stage-0.1-v41-installer-login.png"],["c9 ISO","assets/stage-0.1-v41-iso-c9.txt"],["c9 GRUB","assets/stage-0.1-v41-c9-grub.png"],["c9 recovery","assets/stage-0.1-v41-c9-recovery.png"],["c9 install UI","assets/stage-0.1-v41-c9-install-ui.png"]]},
   {id:"A-01-10", title:"Честные обозначения и правовая информация", status:"partial", group:"identity",
    summary:"«О системе» и отдельное окно «Правовая информация» показывают Zarya-названия и upstream; Plymouth, вход и обои несут ZARYA DESKTOP.",
    remains:"HP-ноутбук всё ещё на v33; браузер Firefox 162.0.2, не ESR.",
@@ -532,7 +532,8 @@ const TIMELINE = [
   {date:"2027-01-01", title:"v40 · greenboot и автоматический откат", text:"D-048: greenboot 0.16.7, health-check и доставка GRUB-сниппета; тестовый deployment 0.1-dev.41-test → автоматический возврат на v40; A-01-04 подтверждён.", state:"done"},
   {date:"2027-01-02", title:"Live-среда c8: /var/home и архив", text:"ISO c8 смонтировал /dev/sda5 (btrfs, subvol home), прочитал /var/home/ztest (235 файлов), архив 570 076 байт восстановлен в clean dir в live и на хосте; маркеры совпали.", state:"done"},   {date:"2027-01-02", title:"Переустановка v34 и восстановление /var/home", text:"Отдельная ВМ zarya-reinstall-test, новый диск 28 GiB: native-установка v34 с ISO c8, firstboot создал ztest, UEFI-запись создана вручную efibootmgr. Архив восстановлен в /var/home: 235 файлов, tar -d без различий, владение 1000:1000, маркеры v37/v38. A-01-09 закрыт.", state:"done"},
   {date:"2027-01-02", title:"v41: инструменты восстановления и UEFI-запись", text:"zarya-backup/zarya-restore в образе; установщик сам создаёт запись Zarya OS (Boot0003), BootOrder/BootNext; проверены восстановление 235 файлов, переустановка и обновление v34 → v41. D-050.", state:"done"},
-  {date:"следующий фокус", title:"Recovery-носитель и графический установщик", text:"Оформить отдельный recovery-носитель с zarya-backup/zarya-restore и пункт восстановления; новые команды в live-ISO; G-05 — незагружаемое обновление и итоговая приёмка; A-01-02 — Anaconda/физический ПК.", state:"now"},
+  {date:"2027-01-02", title:"ISO c9: recovery-пункт и инструменты", text:"Installer-образ c9 поверх c8; ISO 4 614 574 080 байт, SHA-256 8e325016…; в GRUB две записи, Recovery (systemd.unit=rescue.target) открывает root-оболочку с zarya-backup/zarya-restore, обычный пункт — Anaconda 0.1-dev.41. D-051.", state:"done"},
+  {date:"следующий фокус", title:"Полная установка с c9 и графический установщик", text:"Проверить полную установку с ISO c9 и решить публикацию; A-01-02 — Anaconda/физический ПК; G-05 — незагружаемое обновление и итоговая приёмка.", state:"now"},
   {date:"дальше", title:"A-01-03, A-01-06, A-01-07, A-01-08", text:"Production-канал и ключи, собственное LTS-ядро, Secure Boot, production-хранение ключей.", state:"next"},
   {date:"дальше", title:"A-01-14, A-01-15, A-01-02, A-01-16", text:"Zarya Update и GHCR, Zarya Reports, физический ПК и загрузочные сценарии, тема на 1920×1080 и контраст.", state:"next"},
   {date:"финиш", title:"G-01 … G-12", text:"Итоговая приёмка всех ворот; без неё этап 0.1 не закрывается.", state:"next"}

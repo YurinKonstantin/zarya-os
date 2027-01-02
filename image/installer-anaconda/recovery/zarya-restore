@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Zarya OS: восстановление /var/home из резервной копии
+
+Использование:
+  zarya-restore --archive ФАЙЛ.tar.gz [--yes] [--dry-run]
+
+Архив распаковывается в /var/home с сохранением числовых владельцев
+(UID/GID). Если рядом есть файл .sha256, он проверяется до распаковки.
+
+Файлы с совпадающими путями перезаписываются, лишние файлы в /var/home не
+удаляются. Если в /var/home уже есть домашние каталоги, без --yes
+восстановление не запускается. Восстановление поверх работающей системы
+рекомендуется выполнять после завершения сеансов пользователей либо из
+live-среды.
+
+Пример:
+  sudo zarya-restore --archive /run/media/user/usb/zarya-home-2027-01-02.tar.gz --yes --dry-run
+  sudo zarya-restore --archive /run/media/user/usb/zarya-home-2027-01-02.tar.gz --yes
+EOF
+}
+
+die() { echo "zarya-restore: $*" >&2; exit 1; }
+
+archive=''
+assume_yes=0
+dry_run=0
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --archive|-a)
+            [ "$#" -ge 2 ] || die "для --archive нужен путь к архиву"
+            archive="$2"
+            shift 2
+            ;;
+        --yes|-y)
+            assume_yes=1
+            shift
+            ;;
+        --dry-run|-n)
+            dry_run=1
+            shift
+            ;;
+        --help|-h)
+            usage
+            exit 0
+            ;;
+        *)
+            die "неизвестный параметр: $1 (см. --help)"
+            ;;
+    esac
+done
+
+[ "$(id -u)" -eq 0 ] || die "нужны права root (sudo)"
+[ -n "$archive" ] || { usage >&2; exit 2; }
+[ -f "$archive" ] || die "архив не найден: $archive"
+for tool in tar gzip sha256sum find; do
+    command -v "$tool" >/dev/null 2>&1 || die "не найдена команда: $tool"
+done
+
+archive_dir="$(cd "$(dirname "$archive")" && pwd)"
+archive_abs="$archive_dir/$(basename "$archive")"
+
+if [ -f "${archive_abs}.sha256" ]; then
+    expected="$(awk 'NR == 1 { print $1 }' "${archive_abs}.sha256")"
+    [ -n "$expected" ] || die "файл .sha256 пуст или повреждён"
+    actual="$(sha256sum "$archive_abs" | awk '{ print $1 }')"
+    if [ "$expected" != "$actual" ]; then
+        die "SHA-256 не совпал: ожидался $expected, получен $actual"
+    fi
+    echo "[zarya-restore] SHA-256 совпал: $actual"
+else
+    echo "[zarya-restore] предупреждение: файл .sha256 не найден, контрольная сумма не проверена"
+fi
+
+if ! tar -tzf "$archive_abs" >/dev/null 2>&1; then
+    die "архив повреждён или не является tar.gz: $archive_abs"
+fi
+
+bad_path="$(tar -tzf "$archive_abs" | awk '
+    {
+        name = $0
+        sub(/^\.\//, "", name)
+        if (name ~ /^\//) { print $0; exit }
+        parts = split(name, p, "/")
+        for (i = 1; i <= parts; i++) {
+            if (p[i] == "..") { print $0; exit }
+        }
+    }
+')"
+[ -z "$bad_path" ] || die "в архиве недопустимый путь: $bad_path"
+
+entries="$(tar -tzf "$archive_abs" | wc -l)"
+files="$(tar -tzf "$archive_abs" | grep -vc '/$' || true)"
+[ "$entries" -gt 0 ] || die "архив пуст"
+echo "[zarya-restore] архив: $archive_abs (записей: $entries, файлов: $files)"
+
+if [ "$dry_run" -ne 1 ]; then
+    existing="$(find /var/home -mindepth 1 -maxdepth 1 -type d ! -name lost+found 2>/dev/null | wc -l)"
+    if [ "$existing" -gt 0 ] && [ "$assume_yes" -ne 1 ]; then
+        echo "zarya-restore: в /var/home уже есть домашние каталоги:" >&2
+        find /var/home -mindepth 1 -maxdepth 1 -type d ! -name lost+found -printf '  %p (%u:%g)\n' >&2 || true
+        die "восстановление перезапишет совпадающие файлы; повторите с --yes или из live-среды"
+    fi
+    echo "[zarya-restore] распаковываю в /var/home"
+    if ! tar --numeric-owner -C /var/home -xzf "$archive_abs"; then
+        die "ошибка распаковки архива"
+    fi
+    sync
+    restored_files="$(find /var/home -type f | wc -l)"
+    echo "[zarya-restore] готово; файлов в /var/home: $restored_files"
+else
+    echo "[zarya-restore] dry-run: проверка пройдена, распаковка не выполнялась"
+fi

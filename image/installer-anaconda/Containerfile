@@ -48,6 +48,8 @@ COPY branding/os-release /etc/zarya-installer-os-release
 COPY branding/patch-webui.py /usr/libexec/zarya-patch-webui.py
 COPY boot-integrate.sh /usr/share/anaconda/zarya-boot-integrate.sh
 COPY uefi-boot-order.sh /usr/share/anaconda/zarya-uefi-boot-order.sh
+COPY recovery/zarya-backup /usr/bin/zarya-backup
+COPY recovery/zarya-restore /usr/bin/zarya-restore
 
 RUN printf 'bootc --source-imgref containers-storage:%s --target-imgref %s\n\n%%pre --interpreter=/bin/bash\n# bootc imports the image through /var/tmp on the live overlay, whose upperdir\n# lives on /run (tmpfs, about 20%% of RAM). On low-RAM machines (4 GB) that\n# tmpfs is too small, so enlarge it when /run is smaller than 3 GiB.\ncur=$(df --output=size /run 2>/dev/null | tail -n 1 | tr -d " " || true)\nif [ -n "$cur" ] && [ "$cur" -lt 3145728 ] 2>/dev/null; then mount -o remount,size=3G /run 2>/dev/null || true; fi\n%%end\n\n%%post --interpreter=/bin/bash\n' "$CONTAINER_NAME" "$CONTAINER_NAME" > /usr/share/anaconda/interactive-defaults.ks \
  && cat /usr/share/anaconda/zarya-boot-integrate.sh >> /usr/share/anaconda/interactive-defaults.ks \
@@ -72,8 +74,9 @@ RUN printf 'bootc --source-imgref containers-storage:%s --target-imgref %s\n\n%%
  && rm -f /etc/zarya-installer-os-release \
  && python3 /usr/libexec/zarya-patch-webui.py \
  && rm -f /usr/libexec/zarya-patch-webui.py \
+ && chmod 0755 /usr/bin/zarya-backup /usr/bin/zarya-restore \
  && kernver="$(ls /usr/lib/modules | head -1)" \
  && DRACUT_NO_XATTR=1 dracut --force -v --zstd --reproducible --no-hostonly --add anaconda "/usr/lib/modules/$kernver/initramfs.img" "$kernver"
 
 LABEL org.opencontainers.image.title="Zarya OS 0.1 graphical installer environment" \
-      org.opencontainers.image.version="0.1-dev.34-anaconda-c8"
+      org.opencontainers.image.version="0.1-dev.41-anaconda-c9"
